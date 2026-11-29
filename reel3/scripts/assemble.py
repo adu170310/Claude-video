@@ -26,8 +26,13 @@ SAFE_TOP, SAFE_BOT = int(H * 0.10), int(H * 0.80)          # text stays out of t
 MID_TOP, MID_BOT = H // 3, 2 * H // 3                     # captions live in the middle third
 
 # ------------------------------------------------------------------ graphics
-def text_block(text, size, font=BLACK, fill=(255, 255, 255), shadow=True, track=0):
-    f = ImageFont.truetype(font, size); lines = text.split("\n"); lh = int(size * 1.12)
+def text_block(text, size, font=BLACK, fill=(255, 255, 255), shadow=True, track=0, maxw=940):
+    lines = text.split("\n")
+    while True:
+        f = ImageFont.truetype(font, size)
+        if max(f.getlength(l) for l in lines) <= maxw or size <= 40: break
+        size -= 2
+    lh = int(size * 1.12)
     w = max(int(f.getlength(l)) for l in lines) + 80; h = lh * len(lines) + 60
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     for i, l in enumerate(lines):
@@ -83,7 +88,7 @@ def render_video(silent):
                 pop = 1.0 + (0.18 * max(0, 1 - (t - s) / 0.18) if cap.height > 300 else 0)   # "Logged." slams in
                 c = cap if pop == 1.0 else cap.resize((int(cap.width * pop), int(cap.height * pop)), Image.LANCZOS)
                 c = c.copy(); c.putalpha(c.split()[3].point(lambda v: int(v * k)))
-                y = (MID_TOP + MID_BOT) // 2 - c.height // 2 - (120 if cap.height < 300 else 0)
+                y = (MID_TOP + MID_BOT) // 2 - c.height // 2 + (150 if cap.height < 300 else 0)
                 im.alpha_composite(c, ((W - c.width) // 2, y))
         if t >= END_CARD:
             a = min(1, (t - END_CARD) / 0.35); cd = CARD.copy(); cd.putalpha(int(255 * a)); im.alpha_composite(cd)
@@ -173,7 +178,9 @@ def loudnorm(inp, out, I=-14, TP=-1.5):
 
 tmp = os.path.join(OUT, "_tmp"); os.makedirs(tmp, exist_ok=True)
 wav(f"{tmp}/music.wav", music * 0.8); wav(f"{tmp}/sfx.wav", sfx * 0.7); wav(f"{tmp}/mix.wav", music * 0.75 + sfx * 0.45)
-loudnorm(f"{tmp}/mix.wav", f"{tmp}/mix_n.wav"); loudnorm(f"{tmp}/music.wav", os.path.join(OUT, f"{NAME}_music_only.wav"))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{tmp}/mix.wav", "-af", "acompressor=threshold=-22dB:ratio=3:attack=8:release=150:makeup=5,alimiter=limit=0.6:level=false,"
+                "loudnorm=I=-14.7:TP=-2.3:LRA=11,aresample=48000",
+                f"{tmp}/mix_n.wav"], check=True);   # dynamic mode: hits -14 LUFS under the ceiling loudnorm(f"{tmp}/music.wav", os.path.join(OUT, f"{NAME}_music_only.wav"))
 loudnorm(f"{tmp}/sfx.wav", os.path.join(OUT, f"{NAME}_sfx_only.wav"), I=-18)
 
 # narration / caption script for an ElevenLabs voiceover
