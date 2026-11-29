@@ -2,3 +2,5 @@ assets_dl/
 build/
 renders/
 *.blend1
+post/work/
+out/

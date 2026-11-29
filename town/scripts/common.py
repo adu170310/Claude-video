@@ -51,7 +51,7 @@ def setup_render(s, quality="board"):
     s.render.resolution_percentage = int(scale * 100)
     e = s.eevee
     e.taa_render_samples = samples
-    e.use_shadows = True
+    e.use_shadows = quality != "animatic"      # animatic is a timing check: skip shadows (3x faster on CPU)
     e.shadow_resolution_scale = shres
     e.use_raytracing = rt                    # screen-space reflections + AO-like GI
     e.ray_tracing_method = "SCREEN"
@@ -112,6 +112,7 @@ def area_light(name, loc, target, power, color="#FFFFFF", size=4.0):
     l.color = srgb(color)[:3]
     l.size = size
     l.use_shadow = True
+    l.shadow_maximum_resolution = 0.02      # soft stylised shadows; far cheaper on EEVEE's virtual shadow maps
     o = bpy.data.objects.new(name, l)
     bpy.context.scene.collection.objects.link(o)
     o.location = loc
@@ -124,6 +125,7 @@ def sun(name, rot, power, color="#FFFFFF", angle=3.0):
     l.energy = power
     l.color = srgb(color)[:3]
     l.angle = math.radians(angle)       # soft shadows
+    l.shadow_maximum_resolution = 0.03
     o = bpy.data.objects.new(name, l)
     bpy.context.scene.collection.objects.link(o)
     o.rotation_euler = [math.radians(a) for a in rot]
@@ -137,6 +139,11 @@ def three_point(target, key=("#FFE2B8", 900), fill=("#BFD6FF", 250), rim=("#FFB2
     k = area_light("Key", t + R @ Vector((-3.5, -4.5, 4.0)) * scale, t, key[1] * scale ** 2, key[0], 3 * scale)
     f = area_light("Fill", t + R @ Vector((4.5, -3.0, 2.0)) * scale, t, fill[1] * scale ** 2, fill[0], 5 * scale)
     r = area_light("Rim", t + R @ Vector((1.0, 5.0, 3.5)) * scale, t, rim[1] * scale ** 2, rim[0], 2 * scale)
+    f.data.use_shadow = False                # fill and rim only shape light; key + sun carry the shadows
+    r.data.use_shadow = False
+    for o in (k, f, r):
+        if o.data.energy <= 0:
+            bpy.data.objects.remove(o)
     return k, f, r
 
 
