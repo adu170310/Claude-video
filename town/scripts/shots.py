@@ -275,7 +275,7 @@ def S06(s):
     anim(lf, "location", [(1, (6, -10.5, 0.9)), (60, (-1, -9.8, 0.3))])
     anim(lf, "rotation_euler", [(1, (0, 0, 0)), (60, (math.radians(-400), math.radians(120), 0))])
     cam = camera(lens=50, fstop=2.0)
-    t = cam_move(cam, [(1, (2.3, -13.0, 0.55)), (60, (2.2, -11.9, 0.62))], target=(2.0, -8.6, 0.95))
+    t = cam_move(cam, [(1, (1.25, -12.6, 0.6)), (60, (1.45, -11.6, 0.66))], target=(2.0, -8.7, 0.95))
     cam.data.dof.focus_object = t
     three_point((2.0, -8.6, 0.9), key=("#FFC9A0", 380), fill=("#8FA8FF", 200), rim=("#FF8A5C", 800))
     return 60

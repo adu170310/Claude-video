@@ -24,15 +24,19 @@ def ease_out(x): x = min(max(x, 0), 1); return 1 - (1 - x) ** 3
 
 def text_layer(lines, font, size, fill, max_w, shadow=True, line_gap=1.12, grad=False):
     f = ImageFont.truetype(font, int(size * k))
-    # word-wrap
+    # balanced wrap: fewest lines that fit, then the break that evens out line widths (no orphan words)
     out = []
     for para in lines:
-        cur = ""
-        for w in para.split():
-            t = (cur + " " + w).strip()
-            if f.getlength(t) <= max_w * k: cur = t
-            else: out.append(cur); cur = w
-        out.append(cur)
+        words = para.split()
+        if f.getlength(para) <= max_w * k:
+            out.append(para); continue
+        best = None
+        for i in range(1, len(words)):
+            a, b2 = " ".join(words[:i]), " ".join(words[i:])
+            wmax = max(f.getlength(a), f.getlength(b2))
+            if wmax <= max_w * k and (best is None or wmax < best[0]):
+                best = (wmax, a, b2)
+        out.extend(best[1:] if best else [para])
     lh = int(size * k * line_gap); pad = int(40 * k)
     img = Image.new("RGBA", (int(max_w * k) + 2 * pad, lh * len(out) + 2 * pad), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -65,7 +69,7 @@ caps = [(a, b, text_layer([t], BOLD, 64, (255, 255, 255, 255), 900)) for a, b, t
 CAP_Y = 1160 * k                                     # middle third (640-1280)
 logo = Image.open(os.path.join(R, "athlo_logo.png")).convert("RGBA")
 logo = logo.resize((int(620 * k), int(620 * k * logo.height / logo.width)), Image.LANCZOS)
-tag = text_layer(["Athlo.", "Your sports life, in one place."], BLACK, 78, OFF + (255,), 920)
+tag = text_layer(["Athlo.", "Your sports life,", "in one place."], BLACK, 80, OFF + (255,), 960)
 follow_txt = text_layer(["Follow @athlo.uae"], BOLD, 56, OFF + (255,), 700, shadow=False)
 pill = Image.new("RGBA", (int(follow_txt.width * 0.95), int(118 * k)), (0, 0, 0, 0))
 g = np.linspace(0, 1, pill.width)[None, :, None]
@@ -101,7 +105,7 @@ for fi in range(NF):
         yy = np.linspace(0, 1, H)[:, None]
         ov[..., 3] = (255 * wash * np.clip(0.55 + 0.6 * (1 - np.abs(yy - 0.45) * 1.4), 0, 1)).astype(np.uint8)
         im.alpha_composite(Image.fromarray(ov))
-        for d0, L, cy in ((0.25, logo, 690 * k), (0.55, tag, 930 * k), (0.9, pill, 1170 * k)):
+        for d0, L, cy in ((0.25, logo, 660 * k), (0.55, tag, 930 * k), (0.9, pill, 1200 * k)):
             p = ease_out((t - E0 - d0) / 0.45)
             place(im, L, W / 2, cy, p, dy=(1 - p) * 40 * k, scale=0.94 + 0.06 * p)
     if Q != "final":
