@@ -15,7 +15,7 @@ S11       105  21.5-25.0   crane up into the sky over the town (end-card plate)
 """
 import math, random
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from common import *
 
 EYE = "#141418"
@@ -33,7 +33,7 @@ TOWNS = [
 
 SHOTS = {  # name: (frames, still frame for the storyboard)
     "S01": (75, 50), "S02": (75, 40), "S03": (75, 55), "S04": (75, 60), "S05": (60, 35), "S06": (60, 45),
-    "S07": (60, 45), "S08": (45, 30), "S09": (45, 22), "S10": (75, 50), "S11": (105, 60),
+    "S07": (60, 45), "S08": (45, 30), "S09": (45, 20), "S10": (75, 50), "S11": (105, 60),
 }
 
 
@@ -52,10 +52,20 @@ def hold_racket(arm, name="Racket"):
     return r
 
 
-def hold_phone(arm, glow=0.0):
+def hold_phone(arm, glow=0.0, frame=1, tilt=45):
+    """Phone in the right fist, screen turned up towards his face (set at `frame`, then it follows the hand)."""
     p, scr, tick = phone("Phone", glow)
-    attach(p, arm, "Fist.R", offset=(0, 0.02, 0.0), rot=(90, 0, 180), scale=1.0 / arm.scale[0] * 1.15)
+    attach(p, arm, "Fist.R", scale=1.0 / arm.scale[0] * 1.25)
+    bpy.context.scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    fist = arm.matrix_world @ arm.pose.bones["Fist.R"].head
+    Rm = Matrix.Rotation(math.radians(tilt), 3, "X") @ Matrix.Rotation(math.pi, 3, "Z")
+    p.matrix_world = Matrix.LocRotScale(fist + Vector((0.03, -0.03, 0.06)), Rm.to_quaternion(), p.matrix_world.to_scale())
     return p, scr, tick
+
+
+def phone_pose(arm, frame=1, sit=False):
+    aim_pose(arm, frame, PHONE_LOOK)
 
 
 # ---------------------------------------------------------------- the town (shared layout)
@@ -166,8 +176,9 @@ def _zaid_phone_scene(s, glow=0.0):
     town_light("sunrise")
     build_town(detail=0.7)
     arm, body, acts = zaid((0, -16.5, 0.12), rot=0)
-    hold_pose(arm, acts, "Shoot_OneHanded", 6, -20, 200)
-    p = hold_phone(arm, glow)
+    play(arm, acts, [("Idle", -20, 200, 0.6)])
+    phone_pose(arm, 1)
+    p = hold_phone(arm, glow, frame=1)
     return arm, body, acts, p
 
 
@@ -202,11 +213,11 @@ def S03(s):
 
 def S04(s):
     """Bubbles pile up and overflow; Zaid slumps."""
-    arm, body, acts = zaid((0, -16.5, 0.12), rot=0)
-    town_light("sunrise")
-    build_town(detail=0.7)
-    play(arm, acts, [("Shoot_OneHanded", -20, 28, 0.0, 6), ("Defeat", 28, 120)])
-    hold_phone(arm)
+    arm, body, acts, p = _zaid_phone_scene(s)
+    # phone pose -> slump (arms drop, head and shoulders sag)
+    aim_pose(arm, 26, PHONE_LOOK)
+    key_current(arm, 26, ["Torso", "UpperArm.L", "LowerArm.L", "Fist.L"])
+    aim_pose(arm, 38, SLUMP)
     shape(body, "BrowsSad", [(20, 0), (32, 1)])
     blink(body, [10, 44])
     old = _bubbles(9, -60, 0, seed=3)
@@ -255,6 +266,7 @@ def S06(s):
     bench("Bench", (2.0, -8.6, 0.06), rot=0)
     arm, body, acts = zaid((2.0, -8.86, 0.10), rot=0)
     hold_pose(arm, acts, "SitDown", 28, -20, 200)
+    aim_pose(arm, 1, HEAD_DOWN)
     r = racket("Racket")
     r.location = (3.05, -8.75, 0.42)
     r.rotation_euler = (math.radians(-12), math.radians(-18), 0)
@@ -277,9 +289,8 @@ def S07(s):
     arm, body, acts = zaid((2.0, -8.86, 0.10), rot=0)
     hold_pose(arm, acts, "SitDown", 28, -20, 200)
     # sitting, right arm raised holding the phone (arm-only layer over the sit pose)
-    partial_action(acts, "Shoot_OneHanded", ARM_R, "PhoneArm")
-    layer_pose(arm, acts, "PhoneArm", 6, -20, 200)
-    p, scr, tick = hold_phone(arm, 0.0)
+    phone_pose(arm, 1)
+    p, scr, tick = hold_phone(arm, 0.0, frame=1, tilt=55)
     em = scr.node_tree.nodes.get("Emission")
     for f, v in ((1, 0.0), (10, 0.0), (22, 9.0), (60, 7.0)):
         em.inputs["Strength"].default_value = v
@@ -292,8 +303,7 @@ def S07(s):
     gl.color = srgb("#FF5A6A")[:3]
     glo = bpy.data.objects.new("PhoneGlow", gl)
     s.collection.objects.link(glo)
-    glo.parent = p
-    glo.location = (0, -0.25, 0)
+    glo.location = p.matrix_world.to_translation() + Vector((0, 0.05, 0.12))
     for f, v in ((1, 0.0), (10, 0.0), (24, 60.0), (60, 45.0)):
         gl.energy = v
         gl.keyframe_insert("energy", frame=f)
@@ -303,9 +313,9 @@ def S07(s):
     r = racket("Racket")
     r.location = (3.05, -8.75, 0.42)
     r.rotation_euler = (math.radians(-12), math.radians(-18), 0)
-    cam = camera(lens=40, fstop=2.0)
-    t = cam_move(cam, [(1, (2.95, -7.55, 1.55)), (60, (2.75, -8.05, 1.38))], target_keys=[(1, (1.85, -9.5, 0.95)), (60, (1.9, -9.45, 0.95))])
-    cam.data.dof.focus_object = p
+    cam = camera(lens=50, fstop=2.0)
+    t = cam_move(cam, [(1, (3.1, -11.6, 0.95)), (60, (2.75, -10.9, 1.0))], target=(2.0, -8.85, 1.05))
+    cam.data.dof.focus_object = t
     three_point((2.0, -8.6, 0.9), key=("#FFC9A0", 250), fill=("#8FA8FF", 150), rim=("#FF8A5C", 700))
     return 60
 
@@ -314,8 +324,10 @@ def S08(s):
     """A ripple of orange-pink light sweeps the court; players pop in, floodlights come on."""
     _court_dusk()
     arm, body, acts = zaid((1.2, -6.0, 0.06), rot=15)
-    p, scr, tick = hold_phone(arm, glow=8.0)
-    play(arm, acts, [("Shoot_OneHanded", -20, 14, 0.0, 6), ("Victory", 14, 100)])
+    play(arm, acts, [("Idle", -20, 12, 0.6), ("Victory", 12, 100)])
+    phone_pose(arm, 1)
+    p, scr, tick = hold_phone(arm, glow=8.0, frame=1)
+    pose_influence(arm, [(8, 1.0), (16, 0.0)])
     shape(body, "BrowsUp", [(1, 1)])
     for k, (c, st) in enumerate(((PINK, 1), (ORANGE, 7))):
         rp = ripple(f"Ripple{k}", (1.2, -6.0, 0.12), c, 8.0)
@@ -343,13 +355,13 @@ def S09(s):
     """Runners rush past the lens; a swimmer and a football game behind."""
     town_light("golden")
     build_town(detail=0.7)
-    runner(1, (-6.5, -17.6, 0.12), (8, -17.6, 0.12), 1, 45, name="R1")
-    runner(4, (-9.5, -16.4, 0.12), (6, -16.4, 0.12), 1, 45, name="R2")
-    runner(2, (4.0, -15.2, 0.12), (-8, -15.2, 0.12), 1, 45, name="R3")
+    runner(1, (-3.6, -18.4, 0.12), (8, -18.4, 0.12), 1, 45, name="R1")
+    runner(4, (-6.0, -16.6, 0.12), (6, -16.6, 0.12), 1, 45, name="R2")
+    runner(2, (3.2, -15.2, 0.12), (-8, -15.2, 0.12), 1, 45, name="R3")
     j, jb, jac = townie(0, (2.5, -14.0, 0.12), rot=-15, name="Jumper")
     play(j, jac, [("Jump", -5, 30), ("Victory", 30, 80)])
-    cam = camera(lens=30, fstop=2.0)
-    t = cam_move(cam, [(1, (-1.5, -21.8, 1.0)), (45, (0.5, -21.3, 1.1))], target_keys=[(1, (-1.5, -16, 1.0)), (45, (1.5, -16, 1.0))])
+    cam = camera(lens=28, fstop=2.0)
+    t = cam_move(cam, [(1, (-1.0, -22.6, 0.55)), (45, (0.6, -22.2, 0.6))], target_keys=[(1, (-1.0, -16, 1.3)), (45, (1.2, -16, 1.3))])
     cam.data.dof.focus_object = t
     three_point((0, -16, 1), scale=1.6, key=("#FFD3A0", 900))
     return 45

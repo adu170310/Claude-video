@@ -5,7 +5,7 @@ Everything is built from code so every shot can be re-rendered:  blender -b -P s
 """
 import math, os, random
 import bpy, bmesh
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets_dl")
@@ -885,3 +885,63 @@ def partial_action(acts, name, bones, new_name):
 def layer_pose(arm, acts, name, frame_in_action, start, end):
     """Freeze a (partial) action on a new top NLA track."""
     return hold_pose(arm, acts, name, frame_in_action, start, end)
+
+
+# ---------------------------------------------------------------- hand posing (layered over the NLA clips)
+def aim_pose(arm, frame, aims, act_name=None):
+    """Point bones along armature-space directions at `frame` and key their rotations into the active action,
+    which sits on top of the NLA (only these bones are overridden). aims: [(bone, (x,y,z)), ...] parent first."""
+    s = bpy.context.scene
+    ad = arm.animation_data_create()
+    if ad.action is None:
+        ad.action = bpy.data.actions.new(act_name or f"{arm.name}_Pose")
+        ad.action_blend_type = "REPLACE"
+    s.frame_set(frame)
+    for bone, d in aims:
+        pb = arm.pose.bones[bone]
+        M = pb.matrix.copy()
+        cur = M.to_3x3().col[1].normalized()
+        q = cur.rotation_difference(Vector(d).normalized())
+        R = q.to_matrix() @ M.to_3x3()
+        pb.matrix = Matrix.Translation(M.to_translation()) @ R.to_4x4()
+        bpy.context.view_layer.update()
+    for bone, _ in aims:
+        arm.pose.bones[bone].keyframe_insert("rotation_quaternion", frame=frame, group=bone)
+
+
+def pose_influence(arm, keys):
+    """Blend the hand-pose layer in/out: keys [(frame, 0..1)] (eased)."""
+    ad = arm.animation_data
+    for f, v in keys:
+        ad.action_influence = v
+        ad.keyframe_insert("action_influence", frame=f)
+
+
+def set_world(obj, frame, loc, rot_deg):
+    """Place a bone-parented prop at a world transform at `frame`; it then follows the bone."""
+    bpy.context.scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    obj.matrix_world = Matrix.LocRotScale(Vector(loc), Euler([math.radians(a) for a in rot_deg]).to_quaternion(), obj.matrix_world.to_scale())
+
+
+PHONE_LOOK = [("UpperArm.R", (-0.30, -0.30, -0.90)), ("LowerArm.R", (0.55, -0.80, 0.45)), ("Fist.R", (0.55, -0.80, 0.45)),
+              ("Neck", (0, -0.15, 1)), ("Head", (0, -0.45, 0.9))]
+SLUMP = [("Torso", (0, -0.30, 0.95)), ("Neck", (0, -0.4, 0.9)), ("Head", (0, -0.75, 0.66)),
+         ("UpperArm.R", (-0.18, -0.05, -1)), ("LowerArm.R", (-0.05, -0.25, -1)), ("Fist.R", (-0.05, -0.25, -1)),
+         ("UpperArm.L", (0.18, -0.05, -1)), ("LowerArm.L", (0.05, -0.25, -1)), ("Fist.L", (0.05, -0.25, -1))]
+HEAD_DOWN = [("Neck", (0, -0.3, 0.95)), ("Head", (0, -0.65, 0.76))]
+
+
+def key_current(arm, frame, bones):
+    """Key bones at their current (NLA-evaluated) pose so a later aim_pose blends from there."""
+    s = bpy.context.scene
+    ad = arm.animation_data
+    keep = ad.action
+    ad.action = None
+    s.frame_set(frame)
+    mats = {b: arm.pose.bones[b].matrix.copy() for b in bones}
+    ad.action = keep
+    for b in bones:
+        arm.pose.bones[b].matrix = mats[b]
+        bpy.context.view_layer.update()
+        arm.pose.bones[b].keyframe_insert("rotation_quaternion", frame=frame, group=b)
