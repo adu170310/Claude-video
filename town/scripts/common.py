@@ -469,6 +469,8 @@ def character(model, name, palette, height=1.75, loc=(0, 0, 0), rot_z=0.0, shoes
             acts[base] = a
     if arm.animation_data:
         arm.animation_data.action = None
+        for t in list(arm.animation_data.nla_tracks):   # importer adds one track per clip
+            arm.animation_data.nla_tracks.remove(t)
     # restyle materials
     for i, slot in enumerate(body.material_slots):
         base = slot.material.name.split(".")[0]
@@ -554,8 +556,7 @@ def play(arm, acts, clips, blend=8):
     """Sequence actions with NLA strips and crossfades.
     clips: [(action_name, start_frame, end_frame, speed=1.0, offset=0)] ; strips alternate tracks, the upper track
     blends in and out so there is never a T-pose frame."""
-    ad = arm.animation_data_create()
-    ad.action = None
+    ad = arm.animation_data_create()   # keep any active action (root motion / pose layer) on top of the NLA
     tracks = [ad.nla_tracks.new(), ad.nla_tracks.new()]
     tracks[0].name, tracks[1].name = "A", "B"
     n = len(clips)

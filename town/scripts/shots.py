@@ -150,23 +150,22 @@ def S01(s):
 
 
 def S02(s):
-    """Street level dolly: a jogger runs through frame, a kid dribbles a ball, someone jumps."""
+    """Street level dolly: a jogger runs through frame, a kid dribbles a ball, someone jumps for joy behind."""
     town_light("sunrise")
     build_town(detail=0.8)
-    runner(0, (-9, -16.2, 0.12), (6, -16.2, 0.12), 1, 75, name="Jogger")
-    # kid with a ball (walks while the ball rolls ahead)
-    arm, body, acts = townie(3, (2, -14.6, 0.12), name="Kid")
+    runner(0, (-3.4, -16.8, 0.12), (6, -16.8, 0.12), 1, 75, name="Jogger")
+    arm, body, acts = townie(3, (2.0, -15.0, 0.12), name="Kid")
     sp = measure_speed(arm, acts, "Walk")
-    walk_path(arm, [(1, (4.5, -14.6, 0.12)), (1 + 4.0 / sp * FPS, (0.5, -14.6, 0.12))])
+    walk_path(arm, [(1, (2.0, -15.0, 0.12)), (75, (2.0 - sp * 74 / FPS, -15.0, 0.12))])
     play(arm, acts, [("Walk", -20, 100)])
-    b = ball("Football", 0.11, (0, -14.6, 0.23), OFF)
-    anim(b, "location", [(1, (3.9, -14.7, 0.23)), (75, (-0.4, -14.7, 0.23))], interp="LINEAR")
-    anim(b, "rotation_euler", [(1, (0, 0, 0)), (75, (0, -math.radians(2200), 0))], interp="LINEAR")
-    a2, b2, ac2 = townie(1, (-3.5, -13.4, 0.12), rot=-20, name="Jumper")
-    play(a2, ac2, [("Idle", -10, 20), ("Jump", 20, 52), ("Victory", 52, 100)])
-    cam = camera(lens=40, fstop=2.4)
-    t = cam_move(cam, [(1, (-4.5, -22.5, 1.25)), (75, (1.5, -22.0, 1.35))],
-                 target_keys=[(1, (-3.0, -15.5, 1.0)), (75, (1.5, -15.5, 1.0))])
+    b = ball("Football", 0.11, (0, 0, 0.23), OFF)
+    anim(b, "location", [(1, (1.55, -15.15, 0.23)), (75, (1.55 - sp * 74 / FPS, -15.15, 0.23))], interp="LINEAR")
+    anim(b, "rotation_euler", [(1, (0, 0, 0)), (75, (0, -sp * 74 / FPS / 0.11, 0))], interp="LINEAR")
+    a2, b2, ac2 = townie(1, (-0.9, -13.4, 0.12), rot=-10, name="Jumper")
+    play(a2, ac2, [("Idle", -10, 18), ("Jump", 18, 50), ("Victory", 50, 100)])
+    cam = camera(lens=35, fstop=2.4)
+    t = cam_move(cam, [(1, (-1.8, -21.6, 1.3)), (75, (0.6, -21.2, 1.35))],
+                 target_keys=[(1, (-1.2, -15.5, 1.05)), (75, (0.6, -15.5, 1.05))])
     cam.data.dof.focus_object = t
     three_point((0, -16, 1), scale=1.6)
     return 75
@@ -355,13 +354,13 @@ def S09(s):
     """Runners rush past the lens; a swimmer and a football game behind."""
     town_light("golden")
     build_town(detail=0.7)
-    runner(1, (-3.6, -18.4, 0.12), (8, -18.4, 0.12), 1, 45, name="R1")
-    runner(4, (-6.0, -16.6, 0.12), (6, -16.6, 0.12), 1, 45, name="R2")
+    runner(1, (-1.9, -18.4, 0.12), (8, -18.4, 0.12), 1, 45, name="R1")
+    runner(4, (-3.0, -16.6, 0.12), (6, -16.6, 0.12), 1, 45, name="R2")
     runner(2, (3.2, -15.2, 0.12), (-8, -15.2, 0.12), 1, 45, name="R3")
     j, jb, jac = townie(0, (2.5, -14.0, 0.12), rot=-15, name="Jumper")
     play(j, jac, [("Jump", -5, 30), ("Victory", 30, 80)])
     cam = camera(lens=28, fstop=2.0)
-    t = cam_move(cam, [(1, (-1.0, -22.6, 0.55)), (45, (0.6, -22.2, 0.6))], target_keys=[(1, (-1.0, -16, 1.3)), (45, (1.2, -16, 1.3))])
+    t = cam_move(cam, [(1, (-1.0, -20.6, 0.85)), (45, (0.6, -20.3, 0.9))], target_keys=[(1, (-1.0, -15, 1.35)), (45, (1.2, -15, 1.35))])
     cam.data.dof.focus_object = t
     three_point((0, -16, 1), scale=1.6, key=("#FFD3A0", 900))
     return 45
