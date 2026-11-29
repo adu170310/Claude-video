@@ -59,9 +59,11 @@ def hold_phone(arm, glow=0.0):
 
 
 # ---------------------------------------------------------------- the town (shared layout)
-def build_town(dusk=False, golden=False, detail=1.0):
+def build_town(dusk=False, golden=False, detail=1.0, clear=0):
+    """clear: keep palms/lamps out of |x| < clear in front of the court (court shots look across the promenade)."""
     rnd = random.Random(7)
-    ground("#E3CFAE")
+    ground("#D8B488")
+    box("Lawn", (40, 70, 0.04), (0, 14, 0.02), mat("Lawn", "#5FA862", rough=0.85, coat=0), 0.0)
     lit = 2.5 if dusk else 0.0
     # promenade + road in front of the court
     box("Road", (220, 9, 0.05), (0, -24, 0.025), mat("Asphalt", "#2B2B30", rough=0.8, coat=0), 0.0)
@@ -70,40 +72,43 @@ def build_town(dusk=False, golden=False, detail=1.0):
     box("Promenade", (220, 7, 0.12), (0, -16.5, 0.06), mat("Pave", "#EDE3D3", rough=0.7, coat=0), 0.03)
     box("Kerb", (220, 0.3, 0.2), (0, -19.9, 0.1), mat("Kerb", "#CFC6B6", rough=0.6), 0.04)
     for x in range(-60, 61, 9):
+        if abs(x) < clear:
+            continue
         palm(f"Palm{x}", (x + 1.5, -13.6, 0.12), h=5.5 + rnd.uniform(-0.6, 0.9), lean=rnd.uniform(-10, 10), seed=x)
-        lamp(f"Lamp{x}", (x + 4.5, -13.2, 0.12), h=4.0, on=3.0 if dusk else 0.0)
+        if abs(x + 4.5) >= clear:
+            lamp(f"Lamp{x}", (x + 4.5, -13.2, 0.12), h=4.0, on=3.0 if dusk else 0.0)
     padel_court("Court", (0, 0, 0), lit=6.0 if dusk else 0.0)
-    football_pitch("Pitch", (30, 4, 0))
-    pool("Pool", (-26, 2, 0))
+    football_pitch("Pitch", (0, 32, 0))
+    pool("Pool", (-16, -1, 0))
     # skyline (behind the court), generic storybook towers
-    walls = ["#EFE6D8", "#E6D3BC", "#F4F2EC", "#D9C9B2", "#E9E1D6"]
+    walls = ["#EFE6D8", "#E2C29E", "#F4F2EC", "#D7A98A", "#E9E1D6", "#C9D8E0"]
     glass = ["#30465C", "#2D5266", "#3A4D63"]
     xs = list(range(-90, 91, 11))
     for i, x in enumerate(xs):
-        for row, y in enumerate((34, 52, 72)):
+        for row, y in enumerate((62, 80, 100)):
             if rnd.random() > 0.85 * detail:
                 continue
             h = rnd.uniform(10, 26) + row * rnd.uniform(6, 18) + (28 if abs(x) < 25 and row > 0 else 0)
             w = rnd.uniform(6, 9)
             building(f"B{i}_{row}", (x + rnd.uniform(-2, 2), y + rnd.uniform(-3, 3), 0), w, rnd.uniform(6, 9), h,
                      rnd.choice(walls), rnd.choice(glass), lit=lit * rnd.uniform(0.4, 1.0), bevel=0.35)
-    spire_tower("Spire", (6, 64, 0), h=105, base=10)
+    spire_tower("Spire", (6, 92, 0), h=120, base=11)
     # low villas left/right of the court
-    for i, x in enumerate((-14, -40, 14, 50)):
-        building(f"V{i}", (x, 18, 0), 7, 6, 5, rnd.choice(walls), "#3A4D63", lit=lit * 0.8, bevel=0.3, rows=2)
+    for i, x in enumerate((-30, -44, 22, 36)):
+        building(f"V{i}", (x, 20, 0), 7, 6, 5, rnd.choice(walls), "#3A4D63", lit=lit * 0.8, bevel=0.3, rows=2)
 
 
 def town_light(kind):
     s = bpy.context.scene
     if kind == "sunrise":
-        world_hdri(s, "kloppenheim_06_puresky", 0.9, rot=math.radians(200))
-        sun("Sun", (68, 0, -35), 3.2, "#FFD7A8", angle=4)
+        world_hdri(s, "kloppenheim_06_puresky", 0.6, rot=math.radians(200))
+        sun("Sun", (66, 0, -35), 5.0, "#FFD7A8", angle=3)
     elif kind == "dusk":
         world_hdri(s, "belfast_sunset_puresky", 0.55, rot=math.radians(160))
         sun("Sun", (82, 0, -60), 1.4, "#FF9A62", angle=6)
     else:  # golden hour
-        world_hdri(s, "citrus_orchard_road_puresky", 1.0, rot=math.radians(120))
-        sun("Sun", (72, 0, 140), 4.0, "#FFC27A", angle=4)
+        world_hdri(s, "citrus_orchard_road_puresky", 0.65, rot=math.radians(120))
+        sun("Sun", (70, 0, 140), 6.0, "#FFC27A", angle=3)
 
 
 def runner(i, start, end, f0, f1, name=None, run=True):
@@ -224,7 +229,7 @@ def S04(s):
 
 def _court_dusk():
     town_light("dusk")
-    build_town(dusk=True, detail=0.8)
+    build_town(dusk=True, detail=0.8, clear=16)
 
 
 def S05(s):
@@ -328,7 +333,7 @@ def S08(s):
     bl = ball("PadelBall", 0.05, (0, 0, 1))
     anim(bl, "location", [(8, (-2.2, 4.6, 1.3)), (20, (0.5, 0, 1.6)), (32, (2.3, 5.5, 1.1)), (45, (-1.0, 2.0, 1.5))])
     cam = camera(lens=35, fstop=4.0)
-    t = cam_move(cam, [(1, (-3.5, -19.0, 4.5)), (45, (-2.8, -17.0, 4.0))], target=(0.5, 0.5, 0.8))
+    t = cam_move(cam, [(1, (-3.2, -17.5, 4.6)), (45, (-2.6, -15.5, 4.0))], target=(0.3, 0.0, 0.6))
     cam.data.dof.focus_object = t
     three_point((0, -2, 1), key=("#FFC9A0", 400), fill=("#8FA8FF", 220), rim=("#FF8A5C", 900), scale=2.0)
     return 45
@@ -338,15 +343,13 @@ def S09(s):
     """Runners rush past the lens; a swimmer and a football game behind."""
     town_light("golden")
     build_town(detail=0.7)
-    runner(1, (-14, -16.0, 0.12), (8, -16.0, 0.12), -6, 45, name="R1")
-    runner(4, (-20, -17.2, 0.12), (4, -17.2, 0.12), -2, 45, name="R2")
-    runner(2, (10, -15.0, 0.12), (-8, -15.0, 0.12), 1, 45, name="R3")
-    a, b, ac = townie(5, (-26, 2, 0.12), name="Swimmer")
-    a.rotation_euler = (math.radians(90), 0, math.radians(180))
-    anim(a, "location", [(1, (-26.5, -3, 0.25)), (45, (-26.5, 3, 0.25))], interp="LINEAR")
-    play(a, ac, [("Run", -10, 60, 0.6)])
-    cam = camera(lens=35, fstop=2.0)
-    t = cam_move(cam, [(1, (-3.0, -21.5, 1.1)), (45, (-0.5, -21.0, 1.15))], target_keys=[(1, (-4, -16, 1.0)), (45, (2, -16, 1.0))])
+    runner(1, (-6.5, -17.6, 0.12), (8, -17.6, 0.12), 1, 45, name="R1")
+    runner(4, (-9.5, -16.4, 0.12), (6, -16.4, 0.12), 1, 45, name="R2")
+    runner(2, (4.0, -15.2, 0.12), (-8, -15.2, 0.12), 1, 45, name="R3")
+    j, jb, jac = townie(0, (2.5, -14.0, 0.12), rot=-15, name="Jumper")
+    play(j, jac, [("Jump", -5, 30), ("Victory", 30, 80)])
+    cam = camera(lens=30, fstop=2.0)
+    t = cam_move(cam, [(1, (-1.5, -21.8, 1.0)), (45, (0.5, -21.3, 1.1))], target_keys=[(1, (-1.5, -16, 1.0)), (45, (1.5, -16, 1.0))])
     cam.data.dof.focus_object = t
     three_point((0, -16, 1), scale=1.6, key=("#FFD3A0", 900))
     return 45
@@ -354,7 +357,7 @@ def S09(s):
 
 def _town_playing(n_extra=1.0):
     town_light("golden")
-    build_town(detail=1.0)
+    build_town(detail=1.0, clear=22)
     arm, body, acts = zaid((0.8, -5.0, 0.06), rot=10)
     hold_racket(arm)
     play(arm, acts, [("SwordSlash", -20, 24), ("Victory", 24, 200)])
@@ -365,14 +368,14 @@ def _town_playing(n_extra=1.0):
         play(a, ac, [("SwordSlash", -10 - k * 7, 300)])
     # football
     for k in range(4):
-        x, y = 30 + (k - 1.5) * 3, 4 + (k % 2) * 6 - 3
-        runner(k + 2, (x, y - 6, 0.06), (x - 1, y + 6, 0.06), -5 - k * 6, 120, name=f"F{k}")
-    ball("Football", 0.11, (30, 4, 0.17), OFF)
+        x, y = (k - 1.5) * 3.5, 32 + (k % 2) * 6 - 3
+        runner(k + 2, (x + 6, y, 0.06), (x - 6, y + 2, 0.06), -5 - k * 6, 120, name=f"F{k}")
+    ball("Football", 0.11, (0, 32, 0.17), OFF)
     # swimmers
     for k in range(2):
-        a, b, ac = townie(k + 3, (-26, 2, 0.12), name=f"S{k}")
+        a, b, ac = townie(k + 3, (-16, -1, 0.12), name=f"S{k}")
         a.rotation_euler = (math.radians(90), 0, math.radians(180))
-        anim(a, "location", [(1, (-28 + k * 3, -5, 0.25)), (110, (-28 + k * 3, 5, 0.25))], interp="LINEAR")
+        anim(a, "location", [(1, (-18 + k * 4, -7, 0.22)), (110, (-18 + k * 4, 5, 0.22))], interp="LINEAR")
         play(a, ac, [("Run", -10, 200, 0.6)])
     # joggers on the promenade
     for k in range(3):
@@ -383,7 +386,7 @@ def S10(s):
     """Golden hour: the whole town playing; Zaid celebrates on the court."""
     _town_playing()
     cam = camera(lens=40, fstop=3.2)
-    t = cam_move(cam, [(1, (-12, -30, 9)), (75, (-6, -26, 7))], target_keys=[(1, (2, 0, 1.2)), (75, (1, -3, 1.2))])
+    t = cam_move(cam, [(1, (-4, -34, 16)), (75, (-2, -29, 12))], target_keys=[(1, (0, 8, 0)), (75, (0.5, 2, 0.5))])
     cam.data.dof.focus_object = t
     three_point((0, -4, 1), key=("#FFD3A0", 600), rim=("#FFB070", 1100), scale=2.2, yaw=60)
     return 75
@@ -393,7 +396,7 @@ def S11(s):
     """Crane up into the sky over the playing town: the plate for the end card."""
     _town_playing()
     cam = camera(lens=35, fstop=2.8)
-    t = cam_move(cam, [(1, (-6, -26, 7)), (105, (-4, -60, 40))], target_keys=[(1, (1, -3, 1.2)), (105, (4, 30, 30))])
+    t = cam_move(cam, [(1, (-2, -29, 12)), (105, (0, -62, 46))], target_keys=[(1, (0.5, 2, 0.5)), (105, (4, 60, 34))])
     cam.data.dof.focus_object = t
     three_point((0, -4, 1), key=("#FFD3A0", 600), rim=("#FFB070", 1100), scale=2.2, yaw=60)
     return 105
