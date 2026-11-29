@@ -314,7 +314,7 @@ def S07(s):
     r.location = (3.05, -8.75, 0.42)
     r.rotation_euler = (math.radians(-12), math.radians(-18), 0)
     cam = camera(lens=50, fstop=2.0)
-    t = cam_move(cam, [(1, (3.1, -11.6, 0.95)), (60, (2.75, -10.9, 1.0))], target=(2.0, -8.85, 1.05))
+    t = cam_move(cam, [(1, (1.15, -11.7, 0.95)), (60, (1.35, -11.0, 1.0))], target=(2.0, -8.85, 1.05))
     cam.data.dof.focus_object = t
     three_point((2.0, -8.6, 0.9), key=("#FFC9A0", 250), fill=("#8FA8FF", 150), rim=("#FF8A5C", 700))
     return 60
