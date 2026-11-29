@@ -35,12 +35,13 @@ def hp(x, fc): return sosfilt(butter(2, fc, "hp", fs=SR, output="sos"), x, axis=
 def norm(a): return a / (np.sqrt(np.mean(a ** 2)) + 1e-9)
 
 # ---------------------------------------------------------------- original audio
-CLIPS = [("hook", 0.0, 1.5), ("metro", 1.5, 2.25), ("tunnel", 2.75, 3.5), ("szr", 3.5, 4.25), ("run", 6.0, 6.75)]
+CLIPS = [("hook", 0.0, 1.5), ("metro", 1.5, 2.25), ("tunnel", 2.75, 3.5), ("szr", 3.5, 4.25), ("smoke", 5.5, 6.0),
+         ("run", 6.0, 6.75), ("para", 6.75, 7.25)]
 bed = norm(np.concatenate([dec(os.path.join(FT, f"IMG_{t}.MOV")) for t in ("2679", "2675", "2680", "2678")], axis=1))
 bed = np.pad(bed, ((0, 0), (0, max(0, N - bed.shape[1]))))[:, :N]
 clips = np.zeros((2, N)); gate = np.ones(N)
 for tag, t0, t1 in CLIPS:
-    a = norm(rd(os.path.join(R4, "clips", f"{tag}.wav"))); n = min(a.shape[1], int((t1 - t0) * SR)); f = int(0.01 * SR)
+    a = norm(rd(os.path.join(R4, "clips2", f"{tag}.wav"))); n = min(a.shape[1], int((t1 - t0) * SR)); f = int(0.01 * SR)
     a = a[:, :n].copy(); a[:, :f] *= np.linspace(0, 1, f); a[:, -f:] *= np.linspace(1, 0, f)
     add(clips, a, t0, 0.8); gate[int(t0 * SR):int(t0 * SR) + n] = 0.4
 crowd = bed * 0.4 * gate + clips
@@ -53,6 +54,11 @@ def seg(a, b, g, fade=0.15):
 seg(0.0, 8.0, 1.0); seg(13.0, 20.0, 0.5); seg(23.0, 25.0, 0.5)
 env[:int(0.15 * SR)] = 1.0                       # frame 1 has sound immediately
 crowd *= env
+# Suraj's own voice on his shot (8.0-10.5), full level, short fades
+sj = rd(os.path.join(R4, "clips2", "suraj2.wav")); sj = sj / (np.sqrt(np.mean(sj ** 2)) + 1e-9)
+f = int(0.04 * SR); sj[:, :f] *= np.linspace(0, 1, f); sj[:, -f:] *= np.linspace(1, 0, f)
+voice = np.zeros((2, N)); add(voice, sj, 8.0, 1.0)
+crowd = crowd + voice
 
 # ---------------------------------------------------------------- music
 def kick(big=False):
@@ -103,7 +109,8 @@ def groove(t0, t1, level=1.0, full=True):
         b += 1; t = t0 + b * SPB
 add(music, impact(), 0.0, 1.0)                                       # frame-1 hit
 groove(0.0, 8.0, 1.0)
-groove(8.0, 13.0, 0.45, full=False)                                  # sits under Suraj / Mohini
+groove(8.0, 10.5, 0.25, full=False)                                  # under Suraj's voice
+groove(10.5, 13.0, 0.45, full=False)                                 # under Mohini
 add(music, riser(1.0), 12.0, 0.6)
 groove(13.0, 20.0, 1.0)
 for t in (13.0, 15.5, 18.0): add(music, impact(), t, 0.9)            # stat slams

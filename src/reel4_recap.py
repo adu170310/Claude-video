@@ -26,7 +26,7 @@ BLACK = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 BOLD = "/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf"
 
 # Fill these in when they arrive; None = placeholder slot / "[X]".
-ASSETS = {"suraj": None, "mohini": None, "leaderboard": None}      # clip folders of 1080x1920 PNG frames
+ASSETS = {"suraj": "suraj2", "mohini": None, "leaderboard": None}      # clip folders of 1080x1920 PNG frames
 STATS = [("people joined", None), ("minutes logged", None), ("sessions", None)]
 
 def load(name, max_side=2400):
@@ -68,7 +68,7 @@ def inset(name):
     return f
 
 def clip(tag):
-    d = os.path.join(R4, "clips", tag); fs = sorted(os.listdir(d))
+    d = os.path.join(R4, "clips2", tag); fs = sorted(os.listdir(d))
     return lambda u: Image.open(os.path.join(d, fs[min(len(fs) - 1, int(u * len(fs)))])).convert("RGB")
 
 def placeholder(title, sub):
@@ -126,12 +126,12 @@ def pill(text, size=46):
     ImageDraw.Draw(p).text((w / 2, h / 2), text, font=f, fill="white", anchor="mm"); return p
 
 def lower_third(name, role):
-    f1, f2 = ImageFont.truetype(BLACK, 58), ImageFont.truetype(BOLD, 38)
-    w = max(f1.getlength(name), f2.getlength(role)) + 90; h = 170
+    f1, f2 = ImageFont.truetype(BLACK, 48), ImageFont.truetype(BOLD, 32)
+    w = max(f1.getlength(name), f2.getlength(role)) + 90; h = 136
     im = Image.new("RGBA", (int(w), h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, w - 1, h - 1), radius=26, fill=(16, 16, 19, 215))
     im.paste(grad(12, h - 40).convert("RGBA"), (26, 20))
-    d.text((60, 22), name, font=f1, fill="white"); d.text((60, 102), role, font=f2, fill=(220, 220, 228))
+    d.text((60, 16), name, font=f1, fill="white"); d.text((60, 80), role, font=f2, fill=(220, 220, 228))
     return im
 
 LOGO = Image.open(os.path.join(FT, "Athlo_Logo.png")).convert("RGBA")
@@ -144,9 +144,9 @@ MONTAGE = [  # 1.5-8.0, shots 0.5-0.75 s, every cut on the 120 BPM eighth-note g
     (3.50, 4.25, clip("szr"), "Sheikh Zayed Road"),
     (4.25, 5.00, push("IMG_6396.JPG", 0.67, 0.55), None),
     (5.00, 5.50, inset("2b7b453a-c09c-48d3-887a-4082d7fd27ea.jpg"), None),
-    (5.50, 6.00, push("5ad9f8c7-ee3f-4e22-8d4a-e0813f4b1bef.jpg", 0.5, 0.45), None),
+    (5.50, 6.00, clip("smoke"), None),
     (6.00, 6.75, clip("run"), None),
-    (6.75, 7.25, push("IMG_2681.HEIC", 0.39, 0.53, zoom=1.7, max_side=6000), None),
+    (6.75, 7.25, clip("para"), None),
     (7.25, 8.00, push("IMG_2698.HEIC", 0.45, 0.50), None),
 ]
 SHOTS = [(0.0, 1.5, clip("hook"), None)] + MONTAGE + [
@@ -161,7 +161,7 @@ CUT_F = [round(s[0] * FPS) for s in SHOTS] + [N]
 
 HOOK = text_img(["30 days.", "One city.", "Here's what", "happened."], 104, gradient_lines=(1,))
 PILLS = {s[3]: pill(s[3]) for s in MONTAGE if s[3]}
-LT_SURAJ = lower_third("Coach Suraj Gaikwad", "Athlo 30x30")
+LT_SURAJ = lower_third("Coach Suraj Gaikwad", "REPs UAE Level 4 Personal Trainer")
 LT_MOHINI = lower_third("Mohini", "UAE national team archer")
 WINNERS = text_img(["Winners", "announced", "soon."], 104, gradient_lines=(1, 2))
 END = [text_img(["Thank you, Dubai."], 104), text_img(["This was just the start."], 58, font=BOLD),
@@ -197,8 +197,8 @@ def frame_at(i):
         place(fr, HOOK, 640)
     if cap:
         s, a = slam(t - t0); place(fr, PILLS[cap], 330, a=a, s=s)
-    if 8.0 <= t < 10.5: place(fr, LT_SURAJ, 1380, a=ease((t - 8.15) / 0.25))
-    if 10.5 <= t < 13.0: place(fr, LT_MOHINI, 1380, a=ease((t - 10.65) / 0.25))
+    if 8.0 <= t < 10.5: place(fr, LT_SURAJ, 1468, a=ease((t - 8.15) / 0.25))
+    if 10.5 <= t < 13.0: place(fr, LT_MOHINI, 1468, a=ease((t - 10.65) / 0.25))
     if 13.0 <= t < 20.0:
         fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 120)))
         sc = stat_card(0 if t < 15.5 else 1 if t < 18.0 else 2, t)
