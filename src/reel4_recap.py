@@ -18,7 +18,7 @@ import pillow_heif; pillow_heif.register_heif_opener()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WK = os.path.join(ROOT, "work"); FT = os.path.join(WK, "footage"); R4 = os.path.join(WK, "r4")
-W, H, FPS, DUR = 1080, 1920, 30, 30.0
+W, H, FPS, DUR = 1080, 1920, 30, 34.0
 N = int(DUR * FPS)
 ORANGE, PINK, CHAR = (0xFF, 0xAD, 0x01), (0xFC, 0x04, 0x64), (0x10, 0x10, 0x13)
 SAFE_TOP, SAFE_BOT = int(H * 0.10), int(H * 0.80)       # text lives between these
@@ -26,8 +26,16 @@ BLACK = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
 BOLD = "/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf"
 
 # Fill these in when they arrive; None = placeholder slot / "[X]".
-ASSETS = {"suraj": "suraj2", "mohini": None, "leaderboard": None}      # clip folders of 1080x1920 PNG frames
-STATS = [("people joined", None), ("minutes logged", None), ("sessions", None)]
+ASSETS = {"suraj": "suraj2", "mohini": "mohini", "leaderboard": None}      # clip folders of 1080x1920 PNG frames
+# Final 30x30 numbers (from the Athlo team). Minutes are "nearly 200,000": never shown as an exact total.
+STATS = [  # (value, label, prefix line, round count-up to)
+    (120, "people joined", None, 1),
+    (1844, "activity entries logged", None, 1),
+    (200000, "minutes of movement", "nearly", 1000),
+]
+# Final leaderboard, top five. Rank and name only (+ prize for the top three): no points, no formula.
+BOARD = [(1, "Iyaad Arshad", "won a one-year Whoop"), (2, "Mohammad Kesuri", "won sneakers"),
+         (3, "Abhijit", "won Gymshark gear"), (4, "Hussein Kesuri", None), (5, "Amir Varavala", None)]
 
 def load(name, max_side=2400):
     im = ImageOps.exif_transpose(Image.open(os.path.join(FT, name))).convert("RGB")
@@ -70,6 +78,18 @@ def inset(name):
 def clip(tag):
     d = os.path.join(R4, "clips2", tag); fs = sorted(os.listdir(d))
     return lambda u: Image.open(os.path.join(d, fs[min(len(fs) - 1, int(u * len(fs)))])).convert("RGB")
+
+def clip_inset(tag):
+    """Clip narrower than 1080 (Mohini's reel is 576x1024): native size, never upscaled, on its own blurred fill."""
+    d = os.path.join(R4, "clips2", tag); fs = sorted(os.listdir(d))
+    def f(u):
+        src = Image.open(os.path.join(d, fs[min(len(fs) - 1, int(u * len(fs)))])).convert("RGB")
+        s = max(W / src.width, H / src.height)
+        bg = src.resize((math.ceil(src.width * s), math.ceil(src.height * s)), Image.BILINEAR)
+        x0, y0 = (bg.width - W) // 2, (bg.height - H) // 2
+        bg = Image.blend(Image.new("RGB", (W, H)), bg.crop((x0, y0, x0 + W, y0 + H)).filter(ImageFilter.GaussianBlur(40)), 0.55)
+        bg.paste(src, ((W - src.width) // 2, (H - src.height) // 2)); return bg
+    return f
 
 def placeholder(title, sub):
     """Draft-only slot for an asset that hasn't been supplied. Never meant to ship."""
@@ -150,12 +170,11 @@ MONTAGE = [  # 1.5-8.0, shots 0.5-0.75 s, every cut on the 120 BPM eighth-note g
     (7.25, 8.00, push("IMG_2698.HEIC", 0.45, 0.50), None),
 ]
 SHOTS = [(0.0, 1.5, clip("hook"), None)] + MONTAGE + [
-    (8.0, 10.5, clip(ASSETS["suraj"]) if ASSETS["suraj"] else placeholder("Coach Suraj Gaikwad", "his best line from the invite video"), None),
-    (10.5, 13.0, clip(ASSETS["mohini"]) if ASSETS["mohini"] else placeholder("Mohini, UAE national team archer", "the arrow release"), None),
-    (13.0, 20.0, clip("stats"), None),
-    (20.0, 23.0, clip(ASSETS["leaderboard"]) if ASSETS["leaderboard"] else placeholder("Final leaderboard", "screen recording, names blurred"), None),
-    (23.0, 25.0, push("IMG_2690.HEIC", 0.5, 0.5), None),
-    (25.0, 30.0, None, None),                                # end card (drawn)
+    (8.0, 10.5, clip(ASSETS["suraj"]), None),
+    (10.5, 12.5, clip_inset(ASSETS["mohini"]), None),        # full draw -> release (src 28.9-30.9 s)
+    (12.5, 20.0, clip("stats3"), None),
+    (20.0, 28.0, clip("board"), None),
+    (28.0, 34.0, None, None),                                # end card (drawn)
 ]
 CUT_F = [round(s[0] * FPS) for s in SHOTS] + [N]
 
@@ -163,19 +182,70 @@ HOOK = text_img(["30 days.", "One city.", "Here's what", "happened."], 104, grad
 PILLS = {s[3]: pill(s[3]) for s in MONTAGE if s[3]}
 LT_SURAJ = lower_third("Coach Suraj Gaikwad", "REPs UAE Level 4 Personal Trainer")
 LT_MOHINI = lower_third("Mohini", "UAE national team archer")
-WINNERS = text_img(["Winners", "announced", "soon."], 104, gradient_lines=(1, 2))
-END = [text_img(["Thank you, Dubai."], 104), text_img(["This was just the start."], 58, font=BOLD),
-       text_img(["Follow for what's next."], 50, font=BOLD, gradient_lines=(0,))]
+END_TXT = text_img(["Thank you for", "moving with us"], 96, gradient_lines=(1,))
+LINK = pill("Link in bio", size=54)
 
-STAT_T = [(13.0, 2.5), (15.5, 2.5), (18.0, 2.0)]        # on the beat grid
-def fmt(v): return f"{int(round(v)):,}"
-def stat_card(i, t):
-    label, value = STATS[i]
-    t0, d = STAT_T[i]; u = t - t0
-    if not (0 <= u < d): return None
-    if value is None: num = "[X]"
-    else: num = fmt(value * ease(min(1, u / 1.2)))          # count up over 1.2 s
-    return text_img([num], 190, gradient_lines=(0,)), text_img([label], 76), u
+# ---------------------------------------------------------------- stat cards: one per card, quick count-up
+STAT_T = [(12.5, 2.5), (15.0, 2.5), (17.5, 2.5)]
+LABELS = [text_img([lab], 70) for _, lab, _, _ in STATS]
+PREFIX = {i: text_img([pre], 64, font=BOLD) for i, (_, _, pre, _) in enumerate(STATS) if pre}
+_num_cache = {}
+def num_img(txt):
+    if txt not in _num_cache: _num_cache[txt] = text_img([txt], 200, gradient_lines=(0,))
+    return _num_cache[txt]
+def stat_layer(fr, t):
+    for i, (t0, d) in enumerate(STAT_T):
+        u = t - t0
+        if 0 <= u < d:
+            value, _, _, step = STATS[i]
+            v = value * ease(min(1.0, u / 0.9))                 # counts up in 0.9 s, then holds
+            v = round(v / step) * step
+            s, a = slam(u)
+            if i in PREFIX: place(fr, PREFIX[i], 700, a=a)
+            place(fr, num_img(f"{int(v):,}"), 830, a=a, s=s)
+            place(fr, LABELS[i], 1000, a=ease((u - 0.1) / 0.2))
+
+# ---------------------------------------------------------------- leaderboard: revealed 5th -> 1st
+BOARD_T = {5: 20.5, 4: 21.5, 3: 22.5, 2: 23.75, 1: 25.0}       # on the beat grid
+ROW_W, ROW_H, ROW_X, ROW_Y0, ROW_GAP = 880, 168, 70, 520, 190   # rows end at x=950, clear of IG's right rail
+BOARD_TITLE = text_img(["Final leaderboard"], 76)
+def board_row(rank, name, prize):
+    top = rank <= 3
+    im = Image.new("RGBA", (ROW_W, ROW_H), (0, 0, 0, 0))
+    m = Image.new("L", (ROW_W, ROW_H), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, ROW_W - 1, ROW_H - 1), radius=34, fill=255)
+    bg = grad(ROW_W, ROW_H).convert("RGBA") if top else Image.new("RGBA", (ROW_W, ROW_H), (16, 16, 19, 225))
+    im.paste(bg, (0, 0), m)
+    d = ImageDraw.Draw(im)
+    fr_, fn, fp = ImageFont.truetype(BLACK, 92), ImageFont.truetype(BLACK, 58), ImageFont.truetype(BOLD, 38)
+    d.text((44, ROW_H / 2), f"{rank}", font=fr_, fill="white" if top else (255, 173, 1), anchor="lm")
+    if prize:
+        d.text((150, 52), name, font=fn, fill="white", anchor="lm")
+        d.text((150, 118), prize, font=fp, fill=(255, 255, 255, 235), anchor="lm")
+    else:
+        d.text((150, ROW_H / 2), name, font=fn, fill="white", anchor="lm")
+    if not top:
+        d.rounded_rectangle((0, 0, ROW_W - 1, ROW_H - 1), radius=34, outline=(255, 255, 255, 40), width=2)
+    sh = Image.new("RGBA", (ROW_W + 40, ROW_H + 40), (0, 0, 0, 0))
+    shm = Image.new("L", sh.size, 0); ImageDraw.Draw(shm).rounded_rectangle((20, 28, ROW_W + 19, ROW_H + 27), radius=34, fill=150)
+    sh.paste((0, 0, 0, 255), (0, 0), shm.filter(ImageFilter.GaussianBlur(14))); sh.alpha_composite(im, (20, 20))
+    return sh
+ROWS = {r: board_row(r, n, p) for r, n, p in BOARD}
+def board_layer(fr, t):
+    fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 150)))
+    place(fr, BOARD_TITLE, 380, a=ease((t - 20.0) / 0.3))
+    for rank, t0 in BOARD_T.items():
+        u = t - t0
+        if u < 0: continue
+        k = ease(u / 0.28)
+        row = ROWS[rank]
+        if rank == 1 and u < 0.4:                               # #1 lands bigger
+            sc = 1 + 0.12 * (1 - ease(u / 0.4))
+            row = row.resize((round(row.width * sc), round(row.height * sc)), Image.LANCZOS)
+        if k < 1:
+            row = row.copy(); row.putalpha(row.getchannel("A").point(lambda v: int(v * k)))
+        y = ROW_Y0 + (rank - 1) * ROW_GAP + round((1 - k) * 60)
+        x = ROW_X - 20 - (row.width - ROWS[rank].width) // 2 + round((1 - k) * -80)
+        fr.alpha_composite(row, (x, y - (row.height - ROWS[rank].height) // 2))
 
 def frame_at(i):
     t = i / FPS
@@ -184,30 +254,26 @@ def frame_at(i):
     u = (i - CUT_F[k]) / max(1, CUT_F[k + 1] - CUT_F[k] - 1)
     if fn is None:                                            # end card on charcoal
         fr = Image.new("RGBA", (W, H), CHAR + (255,))
-        e = t - 25.0
-        lw = 620; logo = LOGO.resize((lw, round(LOGO.height * lw / LOGO.width)), Image.LANCZOS)
-        place(fr, logo, 560, a=ease(e / 0.4), s=1 + 0.08 * (1 - ease(e / 0.5)))
-        place(fr, END[0], 860, a=ease((e - 0.4) / 0.35))
-        place(fr, END[1], 1010, a=ease((e - 1.0) / 0.35))
-        place(fr, END[2], 1120, a=ease((e - 1.6) / 0.35))
+        e = t - 28.0
+        lw = 600; logo = LOGO.resize((lw, round(LOGO.height * lw / LOGO.width)), Image.LANCZOS)
+        place(fr, logo, 620, a=ease(e / 0.4), s=1 + 0.08 * (1 - ease(e / 0.5)))
+        place(fr, END_TXT, 900, a=ease((e - 0.5) / 0.35))
+        s, a = slam(e - 2.0) if e >= 2.0 else (1, 0)
+        place(fr, LINK, 1140, a=a, s=s)
         return fr.convert("RGB")
     fr = grade(fn(u)).convert("RGBA")
     if k == 0:                                                # hook: fully drawn from frame 1 (thumbnail)
-        dim = Image.new("RGBA", (W, H), (0, 0, 0, 70)); fr.alpha_composite(dim)
+        fr.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 70)))
         place(fr, HOOK, 640)
     if cap:
         s, a = slam(t - t0); place(fr, PILLS[cap], 330, a=a, s=s)
     if 8.0 <= t < 10.5: place(fr, LT_SURAJ, 1468, a=ease((t - 8.15) / 0.25))
-    if 10.5 <= t < 13.0: place(fr, LT_MOHINI, 1468, a=ease((t - 10.65) / 0.25))
-    if 13.0 <= t < 20.0:
+    if 10.5 <= t < 12.5: place(fr, LT_MOHINI, 1468, a=ease((t - 10.6) / 0.2))
+    if 12.5 <= t < 20.0:
         fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 120)))
-        sc = stat_card(0 if t < 15.5 else 1 if t < 18.0 else 2, t)
-        if sc:
-            num, lab, uu = sc; s, a = slam(uu)
-            place(fr, num, 820, a=a, s=s); place(fr, lab, 990, a=ease((uu - 0.1) / 0.2))
-    if 23.0 <= t < 25.0:
-        fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 110)))
-        s, a = slam(t - 23.0); place(fr, WINNERS, 800, a=a, s=s)
+        stat_layer(fr, t)
+    if 20.0 <= t < 28.0:
+        board_layer(fr, t)
     return fr.convert("RGB")
 
 if __name__ == "__main__":

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Audio for Reel 4, the 30x30 recap (30 s, 120 BPM; every picture cut sits on the eighth-note grid).
+"""Audio for Reel 4, the 30x30 recap (34 s, 120 BPM; every picture cut sits on the eighth-note grid).
 
 Original synthesised track (no copyrighted music): a hit on frame 1, full groove under the Dubai Run
-montage with the clips' own crowd audio at ~30 %, the groove pulled back for Suraj and Mohini (their
-original audio goes on top once supplied), a slam hit on each stat card (13.0 / 15.5 / 18.0 s), a lift into
-"Winners announced soon." (23.0 s) and a warm resolve on the end card (25-30 s).
+montage with the clips' own crowd audio at ~30 %, the groove pulled right back under Suraj's voice
+(8.0-10.5) and Mohini's draw and release (10.5-12.5, her own audio on top), a slam on each stat card
+(12.5 / 15.0 / 17.5), a hit on each leaderboard reveal 5th -> 1st (20.5-25.0) with a riser into #1,
+a warm resolve on the end card (28.0) and a small accent on "Link in bio" (30.0).
 Exports _music and _nomusic (original audio only), -14 LUFS, true peak under -1.5 dBTP."""
 import json, os, subprocess
 import numpy as np
@@ -14,7 +15,7 @@ from scipy.signal import butter, sosfilt
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R4 = os.path.join(ROOT, "work", "r4"); OUT = os.path.join(ROOT, "out")
 FT = os.path.join(ROOT, "work", "footage")
-SR, DUR, SPB = 48000, 30.0, 0.5
+SR, DUR, SPB = 48000, 34.0, 0.5
 N = int(SR * DUR)
 rng = np.random.default_rng(9)
 
@@ -51,13 +52,17 @@ def seg(a, b, g, fade=0.15):
     i0, i1, f = int(a * SR), int(b * SR), int(fade * SR)
     env[i0:i1] = np.maximum(env[i0:i1], g)
     env[i0:i0 + f] = np.minimum(env[i0:i0 + f], np.linspace(0, g, f)); env[i1 - f:i1] = np.minimum(env[i1 - f:i1], np.linspace(g, 0, f))
-seg(0.0, 8.0, 1.0); seg(13.0, 20.0, 0.5); seg(23.0, 25.0, 0.5)
+seg(0.0, 8.0, 1.0); seg(12.5, 20.0, 0.5); seg(20.0, 28.0, 0.3)
 env[:int(0.15 * SR)] = 1.0                       # frame 1 has sound immediately
 crowd *= env
 # Suraj's own voice on his shot (8.0-10.5), full level, short fades
 sj = rd(os.path.join(R4, "clips2", "suraj2.wav")); sj = sj / (np.sqrt(np.mean(sj ** 2)) + 1e-9)
 f = int(0.04 * SR); sj[:, :f] *= np.linspace(0, 1, f); sj[:, -f:] *= np.linspace(1, 0, f)
 voice = np.zeros((2, N)); add(voice, sj, 8.0, 1.0)
+# Mohini's own audio on her shot (10.5-12.5): the bow release lands at 10.5 + (30.45 - 28.9) = 12.05 s
+mh = rd(os.path.join(R4, "clips2", "mohini.wav")); mh = mh / (np.sqrt(np.mean(mh ** 2)) + 1e-9)
+mh[:, :f] *= np.linspace(0, 1, f); mh[:, -f:] *= np.linspace(1, 0, f)
+add(voice, mh, 10.5, 0.8)
 crowd = crowd + voice
 
 # ---------------------------------------------------------------- music
@@ -110,17 +115,19 @@ def groove(t0, t1, level=1.0, full=True):
 add(music, impact(), 0.0, 1.0)                                       # frame-1 hit
 groove(0.0, 8.0, 1.0)
 groove(8.0, 10.5, 0.25, full=False)                                  # under Suraj's voice
-groove(10.5, 13.0, 0.45, full=False)                                 # under Mohini
-add(music, riser(1.0), 12.0, 0.6)
-groove(13.0, 20.0, 1.0)
-for t in (13.0, 15.5, 18.0): add(music, impact(), t, 0.9)            # stat slams
-groove(20.0, 23.0, 0.6, full=False)
-add(music, riser(1.5), 21.5, 0.7); add(music, impact(), 23.0, 1.0)
-groove(23.0, 25.0, 1.0)
-# end card: warm resolve, no drums, fades by 30 s
-add(music, chord([261.63, 329.63, 392.0, 523.25], 5.0, 2500, 0.45, saw=False), 25.0)
-add(music, bass(65.41, 5.0), 25.0, 0.8); add(music, impact(), 25.0, 0.6)
-fo = int(1.5 * SR); music[:, -fo:] *= np.linspace(1, 0, fo)
+groove(10.5, 12.5, 0.3, full=False)                                  # under Mohini's draw
+add(music, impact(), 12.05, 0.5)                                     # weight on her release
+groove(12.5, 20.0, 1.0)
+for t in (12.5, 15.0, 17.5): add(music, impact(), t, 0.9)            # stat slams
+groove(20.0, 25.0, 0.7, full=False)
+for t in (20.5, 21.5, 22.5, 23.75): add(music, impact(), t, 0.55 if t < 22.5 else 0.75)   # 5th..2nd
+add(music, riser(1.25), 23.75, 0.7); add(music, impact(), 25.0, 1.1)  # into #1
+groove(25.0, 28.0, 1.0)
+# end card: warm resolve, no drums; small lift on "Link in bio"; fades by 34 s
+add(music, chord([261.63, 329.63, 392.0, 523.25], 6.0, 2500, 0.45, saw=False), 28.0)
+add(music, bass(65.41, 6.0), 28.0, 0.8); add(music, impact(), 28.0, 0.6)
+add(music, chord([523.25, 659.25, 783.99], 1.5, 5000, 0.18, saw=False), 30.0)
+fo = int(2.0 * SR); music[:, -fo:] *= np.linspace(1, 0, fo)
 
 def loud(p):
     q = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", p, "-af", "loudnorm=print_format=json", "-f", "null", "-"],
