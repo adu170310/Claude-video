@@ -18,7 +18,7 @@ import pillow_heif; pillow_heif.register_heif_opener()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WK = os.path.join(ROOT, "work"); FT = os.path.join(WK, "footage"); R4 = os.path.join(WK, "r4")
-W, H, FPS, DUR = 1080, 1920, 30, 34.0
+W, H, FPS, DUR = 1080, 1920, 30, 35.0
 N = int(DUR * FPS)
 ORANGE, PINK, CHAR = (0xFF, 0xAD, 0x01), (0xFC, 0x04, 0x64), (0x10, 0x10, 0x13)
 SAFE_TOP, SAFE_BOT = int(H * 0.10), int(H * 0.80)       # text lives between these
@@ -157,36 +157,39 @@ def lower_third(name, role):
 LOGO = Image.open(os.path.join(FT, "Athlo_Logo.png")).convert("RGBA")
 
 # ---------------------------------------------------------------- timeline
-MONTAGE = [  # 1.5-8.0, shots 0.5-0.75 s, every cut on the 120 BPM eighth-note grid
-    (1.50, 2.25, clip("metro"), "5:42am"),
-    (2.25, 2.75, push("IMG_2673.HEIC", 0.40, 0.42), None),
-    (2.75, 3.50, clip("tunnel"), None),
-    (3.50, 4.25, clip("szr"), "Sheikh Zayed Road"),
-    (4.25, 5.00, push("IMG_6396.JPG", 0.67, 0.55), None),
-    (5.00, 5.50, inset("2b7b453a-c09c-48d3-887a-4082d7fd27ea.jpg"), None),
-    (5.50, 6.00, clip("smoke"), None),
-    (6.00, 6.75, clip("run"), None),
-    (6.75, 7.25, clip("para"), None),
-    (7.25, 8.00, push("IMG_2698.HEIC", 0.45, 0.50), None),
+# ---------------------------------------------------------------- timeline, re-timed to the voiceover
+# VO phrases (from Whisper word timings on work/footage/Reel4_VO.mp3) are placed at these reel times by
+# reel4_recap_audio.py; every cut below starts on, or just ahead of, the phrase it belongs to.
+VO_AT = {"30days": 0.0, "started": 2.4, "ended": 6.0, "national": 11.85, "120": 14.0, "1844": 16.5,
+         "nearly": 20.3, "top5": 24.0, "first": 26.5, "iyaad": 28.0, "thanks": 30.2, "link": 32.8}
+MONTAGE = [  # 1.5-9.3: shots follow the words ("5:42am", "packed metro", "Sheikh Zayed Road")
+    (1.50, 2.40, push("IMG_6396.JPG", 0.67, 0.55), None),
+    (2.40, 3.90, clip("metro2"), ("5:42am", 3.05)),              # pill lands on "five forty-two"
+    (3.90, 4.60, push("IMG_2673.HEIC", 0.40, 0.42), None),
+    (4.60, 5.70, clip("flood"), None),                            # "on a packed metro"
+    (5.70, 6.30, clip("smoke2"), None),
+    (6.30, 7.20, clip("run"), None),                              # "and ended with thousands of us"
+    (7.20, 7.90, clip("para"), None),
+    (7.90, 9.30, clip("szr2"), ("Sheikh Zayed Road", 8.15)),     # pill lands on "Sheikh Zayed Road"
 ]
 SHOTS = [(0.0, 1.5, clip("hook"), None)] + MONTAGE + [
-    (8.0, 10.5, clip(ASSETS["suraj"]), None),
-    (10.5, 12.5, clip_inset(ASSETS["mohini"]), None),        # full draw -> release (src 28.9-30.9 s)
-    (12.5, 20.0, clip("stats3"), None),
-    (20.0, 28.0, clip("board"), None),
-    (28.0, 34.0, None, None),                                # end card (drawn)
+    (9.3, 11.8, clip(ASSETS["suraj"]), None),                     # Suraj speaks, no VO
+    (11.8, 13.8, clip_inset(ASSETS["mohini"]), None),            # "Even the national team showed up."
+    (13.8, 23.8, clip("stats4"), None),                           # three stat cards
+    (23.8, 29.8, clip("board"), None),                            # leaderboard 5th -> 1st
+    (29.8, 35.0, None, None),                                     # end card (drawn)
 ]
 CUT_F = [round(s[0] * FPS) for s in SHOTS] + [N]
 
 HOOK = text_img(["30 days.", "One city.", "Here's what", "happened."], 104, gradient_lines=(1,))
-PILLS = {s[3]: pill(s[3]) for s in MONTAGE if s[3]}
+PILLS = {s[3][0]: pill(s[3][0]) for s in MONTAGE if s[3]}
 LT_SURAJ = lower_third("Coach Suraj Gaikwad", "REPs UAE Level 4 Personal Trainer")
 LT_MOHINI = lower_third("Mohini", "UAE national team archer")
 END_TXT = text_img(["Thank you for", "moving with us"], 96, gradient_lines=(1,))
 LINK = pill("Link in bio", size=54)
 
 # ---------------------------------------------------------------- stat cards: one per card, quick count-up
-STAT_T = [(12.5, 2.5), (15.0, 2.5), (17.5, 2.5)]
+STAT_T = [(13.8, 2.6), (16.4, 3.8), (20.2, 3.6)]           # each card spans its VO line
 LABELS = [text_img([lab], 70) for _, lab, _, _ in STATS]
 PREFIX = {i: text_img([pre], 64, font=BOLD) for i, (_, _, pre, _) in enumerate(STATS) if pre}
 _num_cache = {}
@@ -206,7 +209,7 @@ def stat_layer(fr, t):
             place(fr, LABELS[i], 1000, a=ease((u - 0.1) / 0.2))
 
 # ---------------------------------------------------------------- leaderboard: revealed 5th -> 1st
-BOARD_T = {5: 20.5, 4: 21.5, 3: 22.5, 2: 23.75, 1: 25.0}       # on the beat grid
+BOARD_T = {5: 24.3, 4: 24.9, 3: 25.5, 2: 26.3, 1: 28.0}         # 1st lands on the name
 ROW_W, ROW_H, ROW_X, ROW_Y0, ROW_GAP = 880, 168, 70, 520, 190   # rows end at x=950, clear of IG's right rail
 BOARD_TITLE = text_img(["Final leaderboard"], 76)
 def board_row(rank, name, prize):
@@ -232,7 +235,7 @@ def board_row(rank, name, prize):
 ROWS = {r: board_row(r, n, p) for r, n, p in BOARD}
 def board_layer(fr, t):
     fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 150)))
-    place(fr, BOARD_TITLE, 380, a=ease((t - 20.0) / 0.3))
+    place(fr, BOARD_TITLE, 380, a=ease((t - 23.8) / 0.3))
     for rank, t0 in BOARD_T.items():
         u = t - t0
         if u < 0: continue
@@ -254,25 +257,25 @@ def frame_at(i):
     u = (i - CUT_F[k]) / max(1, CUT_F[k + 1] - CUT_F[k] - 1)
     if fn is None:                                            # end card on charcoal
         fr = Image.new("RGBA", (W, H), CHAR + (255,))
-        e = t - 28.0
+        e = t - 29.8
         lw = 600; logo = LOGO.resize((lw, round(LOGO.height * lw / LOGO.width)), Image.LANCZOS)
         place(fr, logo, 620, a=ease(e / 0.4), s=1 + 0.08 * (1 - ease(e / 0.5)))
-        place(fr, END_TXT, 900, a=ease((e - 0.5) / 0.35))
-        s, a = slam(e - 2.0) if e >= 2.0 else (1, 0)
+        place(fr, END_TXT, 900, a=ease((e - 0.4) / 0.35))       # "Thank you for moving with us" (30.2 s)
+        s, a = slam(e - 3.0) if e >= 3.0 else (1, 0)              # "Link in bio" on the VO (32.8 s)
         place(fr, LINK, 1140, a=a, s=s)
         return fr.convert("RGB")
     fr = grade(fn(u)).convert("RGBA")
     if k == 0:                                                # hook: fully drawn from frame 1 (thumbnail)
         fr.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 70)))
         place(fr, HOOK, 640)
-    if cap:
-        s, a = slam(t - t0); place(fr, PILLS[cap], 330, a=a, s=s)
-    if 8.0 <= t < 10.5: place(fr, LT_SURAJ, 1468, a=ease((t - 8.15) / 0.25))
-    if 10.5 <= t < 12.5: place(fr, LT_MOHINI, 1468, a=ease((t - 10.6) / 0.2))
-    if 12.5 <= t < 20.0:
+    if cap and t >= cap[1]:
+        s, a = slam(t - cap[1]); place(fr, PILLS[cap[0]], 330, a=a, s=s)
+    if 9.3 <= t < 11.8: place(fr, LT_SURAJ, 1468, a=ease((t - 9.45) / 0.25))
+    if 11.8 <= t < 13.8: place(fr, LT_MOHINI, 1468, a=ease((t - 11.9) / 0.2))
+    if 13.8 <= t < 23.8:
         fr.alpha_composite(Image.new("RGBA", (W, H), (16, 16, 19, 120)))
         stat_layer(fr, t)
-    if 20.0 <= t < 28.0:
+    if 23.8 <= t < 29.8:
         board_layer(fr, t)
     return fr.convert("RGB")
 
