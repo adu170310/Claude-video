@@ -1,0 +1,35 @@
+ATHLO "IN THIS TOWN" - NARRATION SCRIPT (25.0 s, 30 fps)
+Voice: calm, warm storyteller. Record each line as its own take; the cue is when the line should START.
+Subtitles in the video use the same lines and timings.
+
+#  START   END     SHOTS        LINE
+1  00:00.4 00:04.6 S01-S02      In this town, everyone loved sport.
+2  00:05.2 00:09.8 S03-S04      But every game started in a group chat... and died in one.
+3  00:10.4 00:13.8 S05-S06      Zaid hadn't played in weeks.
+4  00:14.4 00:18.8 S07-S09      Then he found one app for every sport.
+5  00:19.3 00:21.6 S10          Now, this town never stops playing.
+
+END CARD (on screen, not narrated)
+   00:21.5 00:25.0 S11          Athlo. Your sports life, in one place.
+                                Follow @athlo.uae
+
+SRT
+1
+00:00:00,400 --> 00:00:04,600
+In this town, everyone loved sport.
+
+2
+00:00:05,200 --> 00:00:09,800
+But every game started in a group chat... and died in one.
+
+3
+00:00:10,400 --> 00:00:13,800
+Zaid hadn't played in weeks.
+
+4
+00:00:14,400 --> 00:00:18,800
+Then he found one app for every sport.
+
+5
+00:00:19,300 --> 00:00:21,600
+Now, this town never stops playing.

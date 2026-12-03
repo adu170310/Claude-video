@@ -1,0 +1,11 @@
+{
+  "_doc": "Global frame numbers (0-based) @30fps for the 25 s reel. Shot start = first frame of that shot; shot-local frame f maps to start + f - 1.",
+  "fps": 30, "frames": 750,
+  "shots": {"S01": 0, "S02": 75, "S03": 150, "S04": 225, "S05": 300, "S06": 360, "S07": 420, "S08": 480, "S09": 525, "S10": 570, "S11": 645},
+  "lines": [[0.4, 4.6, "In this town, everyone loved sport."],
+            [5.2, 9.8, "But every game started in a group chat... and died in one."],
+            [10.4, 13.8, "Zaid hadn't played in weeks."],
+            [14.4, 18.8, "Then he found one app for every sport."],
+            [19.3, 21.4, "Now, this town never stops playing."]],
+  "endcard": 21.5
+}
