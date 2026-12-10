@@ -15,6 +15,11 @@ fs.mkdirSync(out, { recursive: true });
     const th = a + angleOffDeg * Math.PI / 180, len = kms * 14, cx = box.x + box.width / 2, cy = box.y + box.height / 2;
     await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx - Math.cos(th) * len, cy + Math.sin(th) * len, { steps: 6 }); await pg.waitForTimeout(300);
   };
+  const launch = async (pg, extent, rx, ry, ux, uy, k) => {      // same drag as tests/play.js: from (rx, ry) AU off centre, k × circular speed
+    const box = await pg.locator('#c').boundingBox(), S = 0.46 * Math.min(box.width, box.height) / extent, n = Math.hypot(ux, uy), len = 90 * k;
+    const sx = box.x + box.width / 2 + rx * S, sy = box.y + box.height / 2 - ry * S;
+    await pg.mouse.move(sx, sy); await pg.mouse.down(); await pg.mouse.move(sx - ux / n * len, sy + uy / n * len, { steps: 6 }); await pg.mouse.up();
+  };
 
   const pg = await br.newPage({ viewport: { width: 1280, height: 800 } }); watch(pg, 'desktop');
   await pg.goto(page); await pg.waitForTimeout(1200); await shot(pg, 'desktop-1-missions');
@@ -30,6 +35,12 @@ fs.mkdirSync(out, { recursive: true });
   await pg.selectOption('#setup', 'galilean'); await pg.waitForTimeout(300); for (let i = 0; i < 6; i++) await pg.click('#b-in');
   await pg.waitForTimeout(800); await shot(pg, 'desktop-7-jupiter');
   await pg.selectOption('#setup', 'sgra'); await pg.waitForTimeout(3000); await shot(pg, 'desktop-8-galactic-centre');
+  await pg.evaluate(() => window.__sim.startMission('binary')); await pg.waitForTimeout(400);
+  await launch(pg, 1.1, 0.62, 0, 0, 1, 1); await launch(pg, 1.1, -0.95, 0, 0, -1, 1); await pg.waitForTimeout(5000); await shot(pg, 'desktop-9-two-suns');
+  await pg.evaluate(() => window.__sim.startMission('rosette')); await pg.waitForTimeout(400);
+  await launch(pg, 30, 10, 0, 0, 1, 0.51); await pg.waitForTimeout(6000);
+  if (await pg.isVisible('#r-keep')) await pg.click('#r-keep');
+  await pg.waitForTimeout(2500); await shot(pg, 'desktop-10-rosette');
   const deskOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 
   const ph = await br.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true }); watch(ph, 'phone');

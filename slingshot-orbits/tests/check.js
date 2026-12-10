@@ -5,7 +5,7 @@
 //   node tests/check.js --full     everything, including relativity, star aging and every mission (several minutes)
 //   node tests/check.js mars       only the checks whose name contains "mars"
 const H = require('./play'); const { sim, run, B, el2, load, set, f, els, AU, RE, ME } = H;
-const { flyMission } = require('../tools/fly-mission'); const { flyEscape } = require('../tools/escape');
+const { flyMission } = require('../tools/fly-mission'); const { flyEscape } = require('../tools/escape'); const { flyOrbiter } = require('../tools/fly-orbiter');
 const args = process.argv.slice(2), full = args.includes('--full'), only = args.filter(a => !a.startsWith('--')).join(' ').toLowerCase();
 const quiet = () => {};
 const checks = [];
@@ -77,6 +77,35 @@ add('A giant impact leaves debris in orbit', true, () => {
   return [within('debris in orbit', m ? +m[1] : 0, 0.3, 1.5, ' Moon masses')];
 });
 
+add('A star that strays too close to a black hole is torn apart', false, () => {
+  H.start('rosette', 30); H.launch(10, 0, 0, 1, 0.38); const n0 = sim.dust.length; H.play(400);
+  return [{ ok: !sim.bodies.some(b => b.kind === 'star'), detail: 'the star is gone' }, { ok: /torn apart by its tides/.test(els.hint.textContent), detail: els.hint.textContent.slice(0, 90) + '…' },
+    within('gas thrown out', sim.dust.length - n0, 40, 200, ' particles')];
+});
+add('Launches far from a pair of stars measure against both', false, () => {
+  load('kepler16'); const r = sim.refOf(1, 0, null), A = B('Kepler-16 A');
+  return [within('mass the point orbits', r.m, 0.89, 0.895, ' M☉'), { ok: sim.refOf(A.x + 0.01, A.y, null) === A, detail: 'close to star A, it orbits A alone' }];
+});
+
+/* ---------- controls ---------- */
+add('Probe missions hold the clock until launch', false, () => {
+  H.start('mars', 2.1); const t0 = sim.t; run(60); const held = sim.t === t0 && sim.paused;
+  const E = B('Earth'), S = B('Sun'), a = Math.atan2(E.vy - S.vy, E.vx - S.vx) + 0.6, c = els.c;
+  c.fire('pointerdown', { clientX: 450, clientY: 300, pointerId: 1 }); c.fire('pointermove', { clientX: 450 - Math.cos(a) * 50, clientY: 300 + Math.sin(a) * 50, pointerId: 1 }); c.fire('pointerup', { pointerId: 1 });
+  run(60);
+  return [{ ok: held, detail: `before launch: ${held ? 'time stood still' : 'time ran'}` }, { ok: !sim.paused && sim.t > t0, detail: `after launch the clock runs: ${f(sim.t - t0, 3)} yr` }];
+});
+add('Firing the engine slows time', false, () => {
+  H.start('mars', 2.1); els['b-pause'].fire('click'); run(30);
+  const E = B('Earth'), S = B('Sun'), a = Math.atan2(E.vy - S.vy, E.vx - S.vx), c = els.c;
+  c.fire('pointerdown', { clientX: 450, clientY: 300, pointerId: 1 }); c.fire('pointermove', { clientX: 450 - Math.cos(a) * 50, clientY: 300 + Math.sin(a) * 50, pointerId: 1 }); c.fire('pointerup', { pointerId: 1 });
+  // while firing, a second of play covers an eighth of the time the probe takes to cross its own distance from what it orbits
+  const p = sim.bodies.find(b => b.id === sim.probeId); run(1); let t = sim.t, want = 0;
+  for (let i = 0; i < 20; i++) { const q = sim.parentOf(p.x, p.y, p); want += Math.hypot(p.x - q.x, p.y - q.y) / Math.hypot(p.vx - q.vx, p.vy - q.vy) / 8 * 0.0167; sim.userBurn('pro', 0.001); run(1); }
+  const firing = (sim.t - t) / want; run(20); t = sim.t; run(20); const coast = (sim.t - t) / 20 / (want / 20);
+  return [within('time while firing, against the rule', firing, 0.9, 1.1), within('time while coasting, against the same rule', coast, 1.2, 99)];
+});
+
 /* ---------- saving ---------- */
 add('Save, load and rewind', false, () => {
   load('trojans', 'y1'); run(120);
@@ -115,9 +144,17 @@ const flight = (id, ...a) => () => { const r = flyMission(id, ...a, quiet); retu
 add('Mission: Venus flyby', true, flight('venus', 0.95, 100, 260, 4, [3.3, 3.7, 4.0]));
 add('Mission: Mars flyby', true, flight('mars', 1.08, -70, 70, 4, [3.2, 3.7, 4.3]));
 add('Mission: Jupiter direct', true, flight('jupiter', 0.6, -40, 40, 2, [9.1, 9.25, 9.4]));
-add('Mission: Slingshot to Saturn', true, flight('saturn', -2.7, -40, 40, 2, [9.3, 9.45]));
+// the clock is held until launch, so the flyer aims on the start date itself; at 9.3 km/s its corrections then use up the margin
+add('Mission: Slingshot to Saturn', true, flight('saturn', -2.7, -40, 40, 2, [9.25, 9.3]));
 add('Mission: Meet the comet', true, flight('halley', -14.5, -180, 176, 6, [3, 5, 7]));
 add('Mission: Leaving home', true, () => { const r = flyEscape(0.6, quiet); return stars(3, r.stars, r.text); });
+add('Mission: Mars orbiter', true, () => { const r = flyOrbiter(1.08, 5000, quiet); return stars(3, r.stars, r.text); });
+add('Mission: Two suns', true, () => { H.start('binary', 1.1); H.launch(0.62, 0, 0, 1, 1); H.launch(-0.95, 0, 0, -1, 1); H.play(1500); return stars(3, sim.ms.got, sim.ms.text); });
+add('Mission: Rosette', false, () => {
+  H.start('rosette', 30); H.launch(10, 0, 0, 1, 0.51); H.play(900);
+  const m = sim.ms.text.match(/turned ([\d.]+)° last lap \(relativity predicts ([\d.]+)°\)/);
+  return [stars(3, sim.ms.got, sim.ms.text), m ? within('measured turn against the prediction', +m[1] / +m[2], 0.93, 1.1) : { ok: false, detail: 'no measurement' }];
+});
 
 /* ---------- run ---------- */
 let failed = 0, ran = 0; const T0 = Date.now();

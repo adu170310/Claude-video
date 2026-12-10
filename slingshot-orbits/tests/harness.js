@@ -23,7 +23,7 @@ const ctx = new Proxy({ measureText: s => ({ width: String(s).length * 7 }) }, {
 const els = {};
 function mk(id) {
   const L = {};
-  const e = { id, L, hidden: false, textContent: '', innerHTML: '', value: '', checked: false, disabled: false, className: '', dataset: {}, children: [], attrs: {},
+  const e = { id, L, hidden: false, textContent: '', innerHTML: '', value: '', checked: false, disabled: false, className: '', dataset: {}, children: [], attrs: {}, style: {}, offsetWidth: 0,
     addEventListener: (n, f) => { (L[n] = L[n] || []).push(f); }, setAttribute(k, v) { this.attrs[k] = v; }, getContext: () => ctx, appendChild(c) { this.children.push(c); }, select: noop,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 600 }), setPointerCapture: noop, closest() { return this; },
     // fire(name, eventFields): call this element's listeners, the way a click or change would

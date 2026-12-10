@@ -2,7 +2,7 @@
   "name": "slingshot-orbits",
   "version": "1.0.0",
   "private": true,
-  "description": "A gravity game in real units: N-body physics with relativity and tides, space probes, and 13 missions.",
+  "description": "A gravity game in real units: N-body physics with relativity and tides, space probes, and 16 missions.",
   "scripts": {
     "test": "node tests/check.js",
     "test:full": "node tests/check.js --full",

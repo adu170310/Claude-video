@@ -54,6 +54,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .panel ul { list-style: none; margin: 6px 0; padding: 0; }
 .panel li { color: var(--dim); padding: 1px 0; }
 .panel li.got { color: var(--ink); }
+#g-goals li, #r-goals li { padding-left: 1.3em; text-indent: -1.3em; }
 .col {
   position: absolute; top: 12px; left: max(16px, env(safe-area-inset-left, 0px));
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
@@ -103,6 +104,29 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--ink);
   text-align: center; pointer-events: none;
 }
+.hint.show { animation: rise 0.35s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.2) rotate(-40deg); } 60% { opacity: 1; transform: scale(1.35) rotate(8deg); } 100% { transform: none; } }
+@keyframes glow { 0% { background: color-mix(in srgb, var(--sun) 35%, transparent); } 100% { background: transparent; } }
+.bigstars i { display: inline-block; font-style: normal; animation: pop 0.55s cubic-bezier(.2,.9,.3,1.3) both; }
+.bigstars i.off { color: var(--line); }
+.panel li.just { animation: glow 1.6s ease-out; border-radius: 4px; }
+.gauge { position: relative; height: 6px; margin: 6px 0 2px; border-radius: 3px; background: var(--line); }
+.gauge i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--sun); transition: width 0.15s; }
+.gauge b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #6ee7a0; }
+.gauge.low i { background: var(--hot); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.acts button { padding: 4px 9px; font-size: 0.75rem; }
+.info { pointer-events: auto; }
+.mrow { position: relative; }
+.mrow.next { border-color: color-mix(in srgb, var(--sun) 70%, var(--line)); }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 9px; font: 500 0.62rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 2px; background: var(--hot); color: #1a0500; }
+.mrow.next .tag.up { background: var(--sun); color: #1a1300; }
+.bar-total { height: 4px; border-radius: 2px; background: var(--line); margin: 10px 0 2px; overflow: hidden; }
+.bar-total i { display: block; height: 100%; background: linear-gradient(90deg, var(--sun), var(--hot)); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 4px; }
+.keys kbd { font: 500 0.78rem var(--mono); padding: 2px 7px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; color: var(--ink); white-space: nowrap; justify-self: start; }
+.keys span { color: var(--dim); }
 .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button, select, input[type=text], textarea {
   font: 500 0.85rem var(--mono); color: var(--ink);
@@ -132,6 +156,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   .mission:not([hidden]) ~ .hint { display: none; }
   .mission strong { font-size: 0.95rem; }
   .mission p, .mission .row { font-size: 0.72rem; margin: 1px 0; }
+  .mission .acts { margin-top: 4px; gap: 4px; }
+  .mission .acts button { padding: 3px 7px; font-size: 0.7rem; }
+  .gauge { margin: 3px 0 1px; }
   .col { width: calc(100% - 96px); }
   .mission { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); width: auto; padding: 8px 10px; }
   .burns { grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
@@ -148,7 +175,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     <div><dt>Bodies</dt><dd id="s-bodies">0</dd></div>
     <div class="wide"><dt>In habitable zone</dt><dd id="s-hab">0</dd></div>
     <div class="wide"><dt>Energy drift</dt><dd id="s-energy">0</dd></div>
-    <div><dt>Mission stars</dt><dd id="s-stars">0 / 39</dd></div>
+    <div><dt>Mission stars</dt><dd id="s-stars">0 / 48</dd></div>
   </dl>
 </header>
 
@@ -169,13 +196,16 @@ button:disabled { opacity: 0.4; cursor: default; }
     <div class="panel info" id="info" hidden>
       <strong id="i-name"></strong>
       <p id="i-1"></p><p id="i-2"></p><p id="i-3"></p><p id="i-4"></p>
+      <div class="acts"><button id="i-free">Stop following</button><button id="i-del" class="clear">Delete</button></div>
     </div>
   </div>
   <div class="panel mission" id="mission" hidden>
     <strong id="m-name"></strong>
     <label class="row" for="m-target">Target <select id="m-target"></select></label>
+    <div class="gauge" id="m-gauge" aria-hidden="true"><i id="m-level"></i><b id="m-mark" hidden></b></div>
     <p id="m-fuel"></p>
     <p id="m-pred"></p>
+    <div class="acts"><button id="m-follow">Follow probe</button><button id="m-ftarget">Follow target</button></div>
     <div class="burns" id="burns">
       <button id="bn-pro" data-burn="pro">Speed up</button>
       <button id="bn-retro" data-burn="retro">Slow down</button>
@@ -213,6 +243,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     <label class="check"><input type="checkbox" id="o-lagrange"> Lagrange points</label>
     <label class="check"><input type="checkbox" id="o-soi"> Spheres of influence</label>
     <label class="check"><input type="checkbox" id="o-sound"> Sound</label>
+    <label class="check"><input type="checkbox" id="o-snap"> Snap launches to circular orbits (free play)</label>
     <h2>Saved systems</h2>
     <p id="sv-status">Loading saved systems…</p>
     <ul id="sv-list"></ul>
@@ -228,7 +259,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     <p id="sv-note"></p>
     <h2>Controls</h2>
     <p>Drag to launch. Tap a body to follow it. Scroll or pinch to zoom; drag with two fingers, or use Move view, to pan.</p>
-    <p>Keys: <b>Space</b> pauses, <b>+</b> and <b>−</b> zoom, <b>F</b> fits everything, the <b>arrow keys</b> fire the active probe's engine, <b>M</b> opens missions.</p>
+    <div class="row"><button id="b-keys">Keyboard shortcuts</button></div>
   </div>
   <p class="hint" id="hint">Drag to launch a body, pulling back like a slingshot. Tap any body to follow it.</p>
 </div>
@@ -236,8 +267,29 @@ button:disabled { opacity: 0.4; cursor: default; }
 <div class="veil" id="veil" hidden>
   <div class="panel card" id="missions" hidden>
     <div class="cardhead"><strong>Missions</strong><span id="ms-total"></span><button id="ms-close">Free play</button></div>
-    <p id="ms-intro">Real gravity, real planets, and thirteen things to try with them. Each mission has three goals, one star apiece. Pick any mission, in any order, or close this and play freely.</p>
+    <div class="bar-total" aria-hidden="true"><i id="ms-bar" style="width:0"></i></div>
+    <p id="ms-intro">Real gravity, real planets, and sixteen things to try with them. Each mission has three goals, one star apiece. Pick any mission, in any order, or close this and play freely.</p>
     <div id="ms-list"></div>
+  </div>
+  <div class="panel card" id="help" hidden>
+    <div class="cardhead"><strong>Keyboard</strong><button id="hp-close">Close</button></div>
+    <div class="keys">
+      <kbd>Space</kbd><span>Pause and resume</span>
+      <kbd>, &nbsp; .</kbd><span>Slow time down, speed it up</span>
+      <kbd>R</kbd><span>Hold to rewind</span>
+      <kbd>1 2 3 4</kbd><span>Launch, Probe, Particles, Move view</span>
+      <kbd>+ &nbsp; −</kbd><span>Zoom in and out</span>
+      <kbd>F</kbd><span>Fit everything in view</span>
+      <kbd>↑ ↓ ← →</kbd><span>Fire the active probe's engine: speed up, slow down, turn. Hold Shift for bigger burns.</span>
+      <kbd>Shift</kbd><span>While dragging in free play, snap the launch to a circular orbit</span>
+      <kbd>Delete</kbd><span>Remove the body you are following</span>
+      <kbd>M</kbd><span>Missions</span>
+      <kbd>S</kbd><span>Sound on and off</span>
+      <kbd>O</kbd><span>Options</span>
+      <kbd>?</kbd><span>This list</span>
+      <kbd>Esc</kbd><span>Close a card or the options</span>
+    </div>
+    <p>Time slows down by itself while a probe's engine is firing, and while a probe passes its target.</p>
   </div>
   <div class="panel card" id="result" hidden>
     <strong id="r-title">Mission complete</strong>
@@ -300,6 +352,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   <div class="group">
     <button id="b-pause" aria-pressed="false">Pause</button>
     <button id="b-rewind" aria-pressed="false">Hold to rewind</button>
+    <button id="b-sound" aria-pressed="false" aria-label="Sound">Sound off</button>
     <button id="b-options" aria-pressed="false">Options</button>
   </div>
 </footer>
@@ -361,9 +414,26 @@ button:disabled { opacity: 0.4; cursor: default; }
   let followId = 0, probeId = 0, probeCount = 0, pred = null, predAt = -99, ptr = null;
   const cam = { x: 0, y: 0 };
   let rateCap = Infinity, mission = null, ms = null, overlay = false, sky = null, flown = [];
-  const opt = { rel: true, tide: 1, aging: 0, orbits: true, lagrange: false, soi: false };
+  let camGoal = null, zoomGoal = null, shake = 0, burnHold = -1e9, cheers = [], skyView = null, capWhy = '';
+  const TILE = 512, twinkles = []; let tiles = [], skyOff = [[0, 0], [0, 0]];   // the drifting star layers (see paintSky)
+  const opt = { rel: true, tide: 1, aging: 0, orbits: true, lagrange: false, soi: false, snap: false };
+  const RATE_KEYS = Object.keys(RATES);
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // Random numbers for looks only (twinkle, shake, flames). The physics keeps Math.random to itself, so a seeded test run stays repeatable.
+  const vrand = (() => { let s = 90210; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  // "#rrggbb" or "rgb(r,g,b)" with an alpha
+  const rgbOf = new Map();
+  function rgba(c, a) {
+    let v = rgbOf.get(c);
+    if (!v) {
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c), n = !m && /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(c);
+      v = m ? [m[1], m[2], m[3]].map(h => parseInt(h, 16)).join(',') : n ? [n[1], n[2], n[3]].join(',') : '201,201,214';
+      if (rgbOf.size > 500) rgbOf.clear();
+      rgbOf.set(c, v);
+    }
+    return `rgba(${v},${a})`;
+  }
 
   /* ---------- formatting ---------- */
   const prec = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : String(+v.toPrecision(3));
@@ -393,8 +463,12 @@ button:disabled { opacity: 0.4; cursor: default; }
     paintSky();
   }
   new ResizeObserver(resize).observe(cv); resize();
-  function setZoom(s) { S = clamp(s, 0.02, 5e9); }
-  function say(s) { $('hint').textContent = s; $('hint').hidden = false; }
+  function setZoom(s) { S = clamp(s, 0.02, 5e9); zoomGoal = null; }
+  function zoomSmooth(s) { zoomGoal = clamp(s, 0.02, 5e9); }
+  function say(s) {
+    const h = $('hint'); if (h.textContent === s && !h.hidden) return;
+    h.textContent = s; h.hidden = false; h.className = 'hint'; void h.offsetWidth; h.className = 'hint show';   // replay the entrance
+  }
 
   /* ---------- stars: a simplified life story, tuned so a one-solar-mass star matches the Sun ---------- */
   const TEMPS = [[2400, 255, 130, 60], [3500, 255, 170, 110], [5000, 255, 214, 170], [5800, 255, 241, 224], [7500, 246, 243, 255], [10000, 208, 220, 255], [30000, 165, 190, 255]];
@@ -484,7 +558,7 @@ button:disabled { opacity: 0.4; cursor: default; }
       m0: o.m0 || 0, age: o.age || 0, tms: 0, kL: 1, kR: 1, phase: '',
       dv: o.dv || 0, dv0: o.dv0 || 0, t0: o.t0 !== undefined ? o.t0 : t, home: o.home || '', target: 0, tgo: null, minD2: Infinity, minV: 0, minT: 0, done: false, result: '',
       color: o.color || '#c9c9d6', fixed: o.fixed !== undefined ? !!o.fixed : !!o.color, ring: !!o.ring, label: !!o.label, frag: !!o.frag, molten: !!o.molten,
-      user: !!o.user, lap: 0, pang: NaN, lapPar: 0, lapRef: null, stay: 0, aux: 0,
+      user: !!o.user, lap: 0, pang: NaN, lapPar: 0, lapRef: null, stay: 0, aux: 0, s1: 0, s2: 0, rd: 0, w0: NaN, prec: 0, fx: 0, fy: 0, fT: -1e9,
       trail: [], tl: 0, spin: Math.random() * TAU, feats: Array.from({ length: 4 }, () => ({ a: Math.random() * TAU, d: 0.15 + Math.random() * 0.6, s: 0.3 + Math.random() * 0.3 })) };
     physical(b, o);
     const day = h => TAU / (h * HOUR);                              // spin rate, radians per year
@@ -566,6 +640,8 @@ button:disabled { opacity: 0.4; cursor: default; }
         if (small.pass === big.id) small.pass = 0;
         // Roche limit: inside it, the big body's tides beat the small one's own gravity
         if (small.kind === 'planet' && small.cls !== 'comet' && big.m > 10 * small.m && d < 2000 * small.R && d < 2.44 * small.R * Math.cbrt(big.m / small.m)) ev.push([big, small, 'shred']);
+        // a star that strays too close to a black hole or neutron star is torn apart by its tides (a tidal disruption event)
+        else if ((small.kind === 'star' || small.kind === 'bd') && (big.kind === 'bh' || big.kind === 'ns') && big.m > 10 * small.m && d < small.R * Math.cbrt(big.m / small.m)) ev.push([big, small, 'shred']);
         if (rel) {
           const gm = G * ms, rs = gm / (C2 * d);
           if (rs > 1e-7) { strong.push(a, b); relPair(a, b, dx, dy, d, d2, d3, ms, gm, rs, true); }
@@ -701,6 +777,22 @@ button:disabled { opacity: 0.4; cursor: default; }
     }
     return best;
   }
+  // What a point effectively orbits: its parent, together with any heavy companion of that parent that sits well inside the
+  // point's distance (a pair of stars, Pluto and Charon). Far enough out, a planet circles the pair's shared centre of mass.
+  function refOf(x, y, self) {
+    const p = parentOf(x, y, self); if (!p) return null;
+    const d = Math.hypot(x - p.x, y - p.y); let m = p.m, cx = p.x * p.m, cy = p.y * p.m, vx = p.vx * p.m, vy = p.vy * p.m, mates = [];
+    for (const q of bodies) {
+      if (q === p || q === self || q.m < 0.05 * p.m || q.m > p.m || q.kind === 'probe') continue;
+      if (Math.hypot(q.x - p.x, q.y - p.y) > 0.6 * d || parentOf(q.x, q.y, q) !== p) continue;
+      m += q.m; cx += q.x * q.m; cy += q.y * q.m; vx += q.vx * q.m; vy += q.vy * q.m; mates.push(q);
+    }
+    if (!mates.length) return p;
+    return { id: p.id, m, x: cx / m, y: cy / m, vx: vx / m, vy: vy / m, R: p.R, kind: p.kind, main: p, mates,
+      name: mates.length === 1 ? `${the(p.name)} and ${the(mates[0].name)}` : `${the(p.name)} and its companions` };
+  }
+  // How far relativity turns an orbit each lap, in degrees
+  const precession = (mu, el) => opt.rel && el.e < 1 && el.a > 0 ? 6 * Math.PI * mu / (C2 * el.p) * 180 / Math.PI : 0;
   function elements(rx, ry, vx, vy, mu) {
     const r = Math.hypot(rx, ry), h = rx * vy - ry * vx, a = 1 / (2 / r - (vx * vx + vy * vy) / mu);
     const ex = vy * h / mu - rx / r, ey = -vx * h / mu - ry / r, e = Math.hypot(ex, ey);
@@ -731,10 +823,26 @@ button:disabled { opacity: 0.4; cursor: default; }
       addDust(x + Math.cos(a) * d, y + Math.sin(a) * d, vx + Math.cos(a) * v, vy + Math.sin(a) * v, col[i % col.length]);
     }
   }
+  // Inside this distance the big body's tides beat the small one's own gravity: the Roche limit for a planet, the tidal radius for a star.
+  function tearR(big, small) {
+    if (!(big.m > 10 * small.m)) return 0;
+    if (small.kind === 'planet' && small.cls !== 'comet') return 2.44 * small.R * Math.cbrt(big.m / small.m);
+    if ((small.kind === 'star' || small.kind === 'bd') && (big.kind === 'bh' || big.kind === 'ns')) return small.R * Math.cbrt(big.m / small.m);
+    return 0;
+  }
   function shred(big, small) {
     const ve = Math.sqrt(2 * G * small.m / small.R);                  // fragments leave at about the planet's own escape speed
+    if (small.kind === 'star' || small.kind === 'bd') {               // a tidal disruption: a long stream of gas, half of it bound to the black hole
+      scatter(small.x, small.y, small.vx, small.vy, 110, ve * 0.8, small.R, [small.color, '#ffe3a0', '#ffb37a', '#ffffff']);
+      say(`${The(small.name)} came within ${fmtDist(tearR(big, small))} of ${the(big.name)} and was torn apart by its tides. About half the gas will fall in and flare brighter than a whole galaxy.`);
+      flash = Math.max(flash, 0.55); shake = Math.max(shake, 0.9); pulses.push({ b: big, life: 0.7 });
+      ping(55, 1.4, 'sawtooth', 0.25); boom(1.6, 0.5);
+      small.dead = true;
+      if (small.id === followId) follow(big.id, small);
+      return;
+    }
     scatter(small.x, small.y, small.vx, small.vy, small.frag ? 10 : 48, ve * 0.7, small.R, [small.color, small.color, '#ffb37a']);
-    if (!small.frag) say(`${The(small.name)} crossed the Roche limit of ${the(big.name)} and was pulled apart.`);
+    if (!small.frag) { say(`${The(small.name)} crossed the Roche limit of ${the(big.name)} and was pulled apart.`); shake = Math.max(shake, 0.35); }
     ping(90, 0.5, 'sawtooth', 0.12);
     small.dead = true;
     if (small.id === followId) follow(0, small);
@@ -761,13 +869,14 @@ button:disabled { opacity: 0.4; cursor: default; }
     if (small.kind === 'probe') {
       if (small.target === big.id && !small.done) { small.done = true; small.minD2 = 0; small.minV = v; small.minT = t; small.result = `${small.name} struck ${the(big.name)} at ${kms} km/s, ${fmtTime(t - small.t0)} after launch.`; }
       if (small.user) flown.push(small);
+      boom(0.35, 0.15);
       say(small.result && small.target === big.id ? small.result : `${small.name} crashed into ${the(big.name)} at ${kms} km/s.`); small.dead = true; if (small.id === followId) follow(big.id, small); return;
     }
     if (dense(big) && (dense(small) || small.kind === 'wd')) {       // two dead stars merge in a burst of light and gravitational waves
       const what = big.kind === 'ns' && small.kind === 'ns' ? 'The two neutron stars' : `${big.name} and ${small.name}`;
       absorb(big, small); big.m *= 0.96;
       if (big.kind === 'ns' && big.m > 2.3) { big.kind = 'bh'; big.name = 'Black hole'; }
-      physical(big); flash = 0.8; shells.push({ s: big, t0: t, v: 0.3 * C, c: '#b78cff', w: 4 });
+      physical(big); flash = 0.8; shake = Math.max(shake, 1); boom(2, 0.6); shells.push({ s: big, t0: t, v: 0.3 * C, c: '#b78cff', w: 4 });
       say(`${what} merged into a ${big.kind === 'bh' ? 'black hole' : 'heavier neutron star'}. About 4% of their mass left as gravitational waves and debris.`);
       ping(45, 1.2, 'sawtooth', 0.3);
       return;
@@ -791,7 +900,7 @@ button:disabled { opacity: 0.4; cursor: default; }
       scatter(hx, hy, cvx, cvy, 24, vesc * 0.6, small.R, EMBER);
       small.m *= 0.88; physical(small);
       small.vx -= vx * 0.1 * big.m / M; small.vy -= vy * 0.1 * big.m / M; big.vx += vx * 0.1 * small.m / M; big.vy += vy * 0.1 * small.m / M;
-      small.pass = big.id; small.molten = true; small.fixed = false;
+      small.pass = big.id; small.molten = true; small.fixed = false; shake = Math.max(shake, 0.45); boom(0.8, 0.3);
       say(`${small.name} sideswiped ${big.name} at ${kms} km/s and carried on, lighter by an eighth.`);
       return;
     }
@@ -824,7 +933,7 @@ button:disabled { opacity: 0.4; cursor: default; }
       }
       scatter(hx, hy, cvx, cvy, 30, Math.sqrt(2 * G * big.m / big.R) * 1.4, big.R * 0.4, EMBER);
       const wmax = 0.8 * Math.sqrt(G * big.m / Math.pow(big.R, 3)); big.w = clamp((Ls - Ld) / big.I, -wmax, wmax);
-      pulses.push({ b: big, life: 0.7 });
+      pulses.push({ b: big, life: 0.7 }); shake = Math.max(shake, 0.4 + Math.min(0.6, 5 * g)); boom(1.2, 0.45);
       say(`${sn} hit ${bn} at ${kms} km/s, ${times} times their escape speed, ${deg}° off head-on. ` + (nf ? `${prec(Mdisk * 0.7 / (0.0123 * ME))} Moon masses of debris are now in orbit.` : `${prec(100 * Md / M)}% of their mass was thrown off.`));
     } else {                                                          // too fast: both are destroyed
       const Mlr = M * 0.1 * Math.pow(Q / (1.8 * Qs), -1.5), u = Math.sqrt(mu / M) * v, nf = Math.min(9, Math.max(0, room - 1));
@@ -836,7 +945,7 @@ button:disabled { opacity: 0.4; cursor: default; }
       }
       scatter(cx, cy, cvx, cvy, 70, u, Rc, EMBER);
       if (followId === big.id || followId === small.id) follow(rem ? rem.id : 0, big);
-      flash = Math.max(flash, 0.3);
+      flash = Math.max(flash, 0.3); shake = Math.max(shake, 1.1); boom(1.6, 0.55);
       say(`${sn} hit ${bn} at ${kms} km/s, ${times} times their escape speed. Both were destroyed.`);
     }
   }
@@ -902,7 +1011,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     const mOld = s.m;
     if (s.m0 < 20) { s.kind = 'ns'; s.m = 1.4; s.name = 'Neutron star'; } else { s.kind = 'bh'; s.m = Math.max(3, s.m0 * 0.25); s.name = 'Black hole'; }
     s.m0 = 0; s.phase = ''; physical(s); s.color = '#dfe9ff'; s.fixed = true; E0 = null; listDirty = true;
-    flash = 1; shells.push({ s, t0: t, v: 2100, c: '#ffe3a0', w: 6 });
+    flash = 1; shake = Math.max(shake, 1.3); boom(2.5, 0.7); shells.push({ s, t0: t, v: 2100, c: '#ffe3a0', w: 6 });
     say(`The star threw off ${Math.round((1 - s.m / mOld) * 100)}% of its mass. Its planets are moving too fast for what is left to hold them.`);
     ping(45, 1.6, 'sawtooth', 0.3); ping(30, 2, 'sine', 0.4);
   }
@@ -936,9 +1045,11 @@ button:disabled { opacity: 0.4; cursor: default; }
     if (!d) { say('Probes launch from a planet. Load a system that has one, or follow the planet you want to leave from.'); return; }
     if (bodies.length >= MAX_BODIES - 4) { say('The sky is full. Clear some bodies first.'); return; }
     const p = addBody({ name: 'Probe ' + (++probeCount), kind: 'probe', m: 3.63e-28, label: true, color: '#ffffff', x: d.x, y: d.y, vx: d.vx, vy: d.vy, dv: budget() - d.cost, dv0: budget(), home: d.home.name, user: true });
-    p.target = defaultTarget(d.home); probeId = p.id; pred = null;
+    p.target = defaultTarget(d.home); probeId = p.id; pred = null; p.fx = d.vx - d.home.vx; p.fy = d.vy - d.home.vy; p.fT = performance.now() + 500;
     if (mission && mission.cruise && RATES[mission.cruise] > rate) { rate = RATES[mission.cruise]; $('rate').value = mission.cruise; }   // aim slowly, then cruise
-    say(`${p.name} left ${d.home.name} at ${prec(d.vinf)} km/s. Use the burn buttons to adjust its course.`);
+    if (ms && ms.hold) { ms.hold = false; if (paused) togglePause(); }                   // the clock was held while the player aimed
+    rumble(0.9, 0.22);
+    say(`${p.name} left ${d.home.name} at ${prec(d.vinf)} km/s. Use the burn buttons or arrow keys to adjust its course.`);
   }
   function burn(kind, amt) {
     const p = bodies.find(b => b.id === probeId); if (!p) return;
@@ -947,6 +1058,17 @@ button:disabled { opacity: 0.4; cursor: default; }
     const par = parentOf(p.x, p.y, p), rvx = p.vx - (par ? par.vx : 0), rvy = p.vy - (par ? par.vy : 0), s = Math.hypot(rvx, rvy) || 1, ux = rvx / s, uy = rvy / s, k = amt / KMS;
     const [ax, ay] = kind === 'pro' ? [ux, uy] : kind === 'retro' ? [-ux, -uy] : kind === 'left' ? [-uy, ux] : [uy, -ux];
     p.vx += ax * k; p.vy += ay * k; p.dv -= amt; pred = null; E0 = null;
+    p.fx = ax; p.fy = ay; p.fT = performance.now();                                    // for the engine flame
+    hiss();
+  }
+  // A player's burn (button or key): also slows the clock, so a burn is short compared with the orbit it changes
+  function userBurn(kind, amt) { burnHold = performance.now(); burn(kind, amt); updateMission(); }
+  function burnCap() {
+    if (performance.now() - burnHold > 250) return Infinity;
+    const p = probeId && bodies.find(b => b.id === probeId); if (!p) return Infinity;
+    const par = parentOf(p.x, p.y, p); if (!par) return Infinity;
+    const d = Math.hypot(p.x - par.x, p.y - par.y), v = Math.hypot(p.vx - par.vx, p.vy - par.vy) || 1;
+    return Math.max(d / v / 8, 60 * SEC);                                              // an eighth of the time it takes to cover its own distance
   }
   // How close counts as arriving: a mission's own figure, otherwise 100 of the target's radii.
   const nearOf = g => mission && mission.near && mission.target === g.name ? mission.near(g) : 100 * g.R;
@@ -963,16 +1085,20 @@ button:disabled { opacity: 0.4; cursor: default; }
         p.done = true; p.tgo = null;
         p.result = md < near ? `${p.name} reached ${the(tg.name)}: it passed ${fmtDist(Math.max(0, md - tg.R))} away at ${prec(p.minV * KMS)} km/s, ${fmtTime(p.minT - p.t0)} after launch.`
           : `${p.name} passed ${the(tg.name)} at ${fmtDist(md)}. A pass within ${fmtDist(near)} counts as arriving.`;
-        say(p.result);
+        if (!(mission && mission.orbiter)) say(p.result);
       }
     }
   }
   // Near its target the active probe gets slow motion, so a flyby that lasts hours is not over in one frame.
+  // On an orbit-insertion mission the slow motion lasts until the probe is caught, and goes deeper, so there is time to brake.
   function flybyCap() {
-    const p = probeId && bodies.find(b => b.id === probeId); if (!p || !p.tgo) return Infinity;
-    const g = p.tgo, d = Math.hypot(p.x - g.x, p.y - g.y), zone = 2 * nearOf(g);
+    const p = probeId && bodies.find(b => b.id === probeId); if (!p) return Infinity;
+    const orb = mission && mission.orbiter && p.target && bodies.find(b => b.id === p.target && b.name === mission.target);
+    const g = p.tgo || orb; if (!g) return Infinity;
+    const d = Math.hypot(p.x - g.x, p.y - g.y), zone = 2 * nearOf(g), v = Math.hypot(p.vx - g.vx, p.vy - g.vy) || 1;
     if (d > 4 * zone) return Infinity;
-    return Math.max(d, 0.05 * zone) / (Math.hypot(p.vx - g.vx, p.vy - g.vy) || 1) / 1.2;
+    if (orb) return 0.5 * v * v < G * g.m / d ? Infinity : Math.max(d, 1.5 * g.R) / v / 1.5;   // once caught, the mission sets the pace
+    return Math.max(d, 0.05 * zone) / v / 1.2;
   }
   // Freeze every body onto the two-body orbit it is on right now, so that future positions are cheap to look up.
   function ephemeris(keep) {
@@ -1151,10 +1277,10 @@ button:disabled { opacity: 0.4; cursor: default; }
       [['Styx', 1e-9, 42656], ['Nix', 7e-9, 48694], ['Kerberos', 2e-9, 57783], ['Hydra', 8e-9, 64738]].forEach((m, i) => orbit(both, { name: m[0], m: m[1] * ME, color: '#c9c9c9', label: true }, m[2] / AU_KM, 0.003, 0, i * 80));
       return { extent: 0.0006, rate: 'd1', follow: 'Pluto', tip: 'Pluto and Charon are so close in mass that both swing around a point between them. Four small moons circle the pair.' };
     },
-    kepler16() {
+    kepler16(bare) {
       const a = addBody({ name: 'Kepler-16 A', m: 0.6897, R: 0.6489 * RS, L: 0.148, x: 0, y: 0, vx: 0, vy: 0, label: true });
       orbit(a, { name: 'Kepler-16 B', m: 0.20255, R: 0.2262 * RS, L: 0.0057, label: true }, 0.22431, 0.15944, 0, 0, true);
-      orbit({ m: 0.89225, x: 0, y: 0, vx: 0, vy: 0 }, { name: 'Kepler-16 b', m: 0.333 * MJ, label: true }, 0.7048, 0.0069, 0, 90);
+      if (!bare) orbit({ m: 0.89225, x: 0, y: 0, vx: 0, vy: 0 }, { name: 'Kepler-16 b', m: 0.333 * MJ, label: true }, 0.7048, 0.0069, 0, 90);
       return { extent: 1.0, rate: 'd10', tip: 'A Saturn-sized planet that orbits two stars at once.' };
     },
     sgra() {                                                           // the stars whose orbits revealed the black hole at the centre of the Milky Way
@@ -1185,6 +1311,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     if (v.follow) follow(named(v.follow).id);
   }
   function load(key) {
+    if (ms && ms.hold && paused) togglePause();
     resetWorld(); mission = null; ms = null;
     const v = SETUPS[key](); enter(v);
     say(v.tip || HINTS[tool]); updateGoal();
@@ -1210,6 +1337,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     if (!d || !Array.isArray(d.bodies)) return false;
     const num = (v, def) => typeof v === 'number' && isFinite(v) ? v : def, hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
     const KINDS = ['planet', 'star', 'wd', 'ns', 'bh', 'bd', 'probe'];
+    if (ms && ms.hold && paused) togglePause();
     resetWorld(); mission = null; ms = null; updateGoal();
     t = num(d.t, 0); epoch = typeof d.epoch === 'number' && isFinite(d.epoch) ? d.epoch : null; limit = clamp(num(d.limit, 2000), 100, 1e6); probeCount = clamp(num(d.probeCount, 0), 0, 1e6) | 0;
     const made = [];
@@ -1298,10 +1426,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 
   /* ---------- camera and readouts ---------- */
   function origin() { const b = followId && bodies.find(q => q.id === followId); return b || { x: 0, y: 0 }; }
-  function follow(id, from) {
+  // smooth: glide over to the new body instead of cutting to it
+  function follow(id, from, smooth) {
     if (id === followId) return;
-    const o = from || origin();
-    if (id) { cam.x = 0; cam.y = 0; } else { cam.x += o.x; cam.y += o.y; }   // letting go keeps the view where it is
+    const o = from || origin(), nb = smooth && id && bodies.find(b => b.id === id);
+    if (nb) { cam.x = o.x + cam.x - nb.x; cam.y = o.y + cam.y - nb.y; camGoal = { x: 0, y: 0 }; }
+    else if (id) { cam.x = 0; cam.y = 0; camGoal = null; } else { cam.x += o.x; cam.y += o.y; camGoal = null; }   // letting go keeps the view where it is
     followId = id;
     for (const b of bodies) b.trail = [];
     $('info').hidden = !id; updateInfo();
@@ -1312,7 +1442,8 @@ button:disabled { opacity: 0.4; cursor: default; }
     let l1 = `${B(typeName(b))} · ${esc(fmtMass(b.m))} · radius ${esc(b.kind === 'probe' ? 'a few metres' : fmtDist(b.R))}`;
     if (b.kind === 'star' || b.kind === 'wd') l1 += ` · ${prec(b.T)} K · ${prec(b.L)} L☉`;
     $('i-1').innerHTML = l1;
-    const p = parentOf(b.x, b.y, b); let l4 = '';
+    $('i-del').hidden = !!mission && !b.user;
+    const p = refOf(b.x, b.y, b); let l4 = '';
     if (p && p.m >= 0.1 * b.m) {
       // a planet's orbit is the orbit of its whole system, so its moons are averaged in
       let m = b.m, x = b.x * m, y = b.y * m, vx = b.vx * m, vy = b.vy * m;
@@ -1351,6 +1482,10 @@ button:disabled { opacity: 0.4; cursor: default; }
     $('m-name').textContent = p.name + (p.home ? ' from ' + p.home : '');
     $('m-target').value = p.target ? String(p.target) : '';
     $('m-fuel').innerHTML = p.dv0 ? `Fuel for ${B(p.dv.toFixed(2) + ' km/s')} of speed change left, of ${p.dv0.toFixed(2)}` : 'No fuel on board';
+    const lv = p.dv0 ? clamp(p.dv / p.dv0, 0, 1) : 0, need = mission && mission.fuel && p.dv0 ? mission.fuel / p.dv0 : 0;
+    $('m-level').style.width = (lv * 100).toFixed(1) + '%'; $('m-gauge').className = lv < 0.12 ? 'gauge low' : 'gauge';
+    $('m-mark').hidden = !(need > 0 && need < 1); if (need) $('m-mark').style.left = (need * 100).toFixed(1) + '%';
+    $('m-follow').hidden = followId === p.id; $('m-ftarget').hidden = !p.target || followId === p.target;
     for (const k of ['pro', 'retro', 'left', 'right']) $('bn-' + k).disabled = !(p.dv > 0);
     const tg = p.target && bodies.find(b => b.id === p.target);
     $('m-pred').textContent = !tg ? 'Choose a target to see how close this path takes it.' : p.done ? p.result
@@ -1359,14 +1494,42 @@ button:disabled { opacity: 0.4; cursor: default; }
   }
 
   /* ---------- sound ---------- */
-  let ac = null, master = null, soundOn = false;
+  let ac = null, master = null, fx = null, soundOn = false;   // master carries the planets' hum, fx the one-off sounds
   const voices = new Map(), SCALE = [0, 3, 5, 7, 10];
-  function ping(freq, dur, type, vol) {
-    if (!ac || !soundOn || paused || rewinding) return;
-    const o = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+  function ping(freq, dur, type, vol, delay) {
+    if (!ac || !soundOn || rewinding) return;
+    const o = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime + (delay || 0);
     o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    o.connect(g).connect(master); o.start(now); o.stop(now + dur + 0.05);
+    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g).connect(fx); o.start(now); o.stop(now + dur + 0.05);
+  }
+  // Filtered noise, swept from one pitch to another: the raw material for rumbles, hisses and booms.
+  let noiseBuf = null;
+  function noise(dur, vol, f0, f1, q, type) {
+    if (!ac || !soundOn || rewinding) return;
+    if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = vrand() * 2 - 1; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), now = ac.currentTime;
+    s.buffer = noiseBuf; s.loop = true; f.type = type || 'bandpass'; f.Q.value = q || 1;
+    f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(f1, now + dur);
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + Math.min(0.03, dur / 4)); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    s.connect(f).connect(g).connect(fx); s.start(now); s.stop(now + dur + 0.05);
+  }
+  const boom = (dur, vol) => { noise(dur, vol, 420, 40, 0.7, 'lowpass'); ping(48, dur * 0.8, 'sine', vol * 0.6); };
+  const rumble = (dur, vol) => noise(dur, vol, 160, 900, 0.8);
+  let hissAt = 0;
+  const hiss = () => { if (!ac || ac.currentTime - hissAt < 0.09) return; hissAt = ac.currentTime; noise(0.16, 0.07, 2400, 1500, 0.6); };
+  const thwip = () => { noise(0.22, 0.09, 500, 2600, 1.2); ping(660, 0.12, 'sine', 0.05); };
+  const chime = n => { [0, 4, 7, 12].slice(0, n + 1).forEach((st, i) => ping(659 * Math.pow(2, st / 12), 0.9, 'sine', 0.1, i * 0.09)); };
+  function setSound(on) {
+    soundOn = on;
+    if (soundOn && !ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); fx = ac.createGain(); fx.gain.value = 0.8; fx.connect(ac.destination); }
+    }
+    if (ac && ac.state === 'suspended') ac.resume();
+    $('o-sound').checked = soundOn; const b = $('b-sound'); b.setAttribute('aria-pressed', soundOn); b.textContent = soundOn ? 'Sound on' : 'Sound off';
+    if (fx) fx.gain.setTargetAtTime(soundOn ? 0.8 : 0, ac.currentTime, 0.05);
+    syncSound();
   }
   function syncSound() {                                              // each planet hums a note set by its orbital period: short years sing high
     if (!ac) return;
@@ -1387,25 +1550,63 @@ button:disabled { opacity: 0.4; cursor: default; }
 
   /* ---------- drawing ---------- */
   const MINPX = { star: 6, wd: 3.5, bd: 4.5, ns: 3, bh: 4.5, jovian: 4.5, neptunian: 3.5, terran: 2.6, comet: 1.6, probe: 3 };
-  // The backdrop is painted once per resize: soft clouds of colour, a band of crowded faint stars, and a scatter of brighter ones.
+  // The backdrop is painted once per resize: soft clouds of colour and a band of crowded faint stars that stay put, then two
+  // tiles of stars that drift at different rates as the view moves (parallax), and a few bright stars that twinkle.
   function paintSky() {
-    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
-    const g = c.getContext && c.getContext('2d'); if (!g) { sky = null; return; }
+    const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext && c.getContext('2d'); return g ? [c, g] : [null, null]; };
+    const [c, g] = make(cv.width, cv.height); if (!g) { sky = null; tiles = []; return; }
     const w = c.width, h = c.height; let seed = 20240611;
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     g.fillStyle = '#070917'; g.fillRect(0, 0, w, h);
-    for (const [x, y, r, col] of [[0.18, 0.3, 0.7, '70,80,190'], [0.85, 0.75, 0.6, '130,60,150'], [0.62, 0.1, 0.45, '30,120,130']]) {
+    for (const [x, y, r, col] of [[0.18, 0.3, 0.7, '70,80,190'], [0.85, 0.75, 0.6, '130,60,150'], [0.62, 0.1, 0.45, '30,120,130'], [0.45, 0.55, 0.35, '120,70,40']]) {
       const gr = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * Math.max(w, h));
       gr.addColorStop(0, `rgba(${col},0.13)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }
+    for (let i = 0; i < 26; i++) {                                     // the glow of the Milky Way's band
+      const u = rnd(), off = (rnd() - 0.5) * 0.12, x = u * w, y = (0.95 - u * 0.9 + off) * h, r = (0.05 + rnd() * 0.08) * Math.max(w, h);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(160,170,255,0.035)'); gr.addColorStop(1, 'rgba(160,170,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     g.fillStyle = '#cfd4ff';
     for (let i = 0; i < 1100; i++) {
       const u = rnd(), off = (rnd() + rnd() + rnd() - 1.5) * 0.16, s = (0.5 + rnd() * 0.7) * dpr;
       g.globalAlpha = 0.08 + rnd() * 0.22; g.fillRect((u + off * 0.5) * w, (0.95 - u * 0.9 + off) * h, s, s);
     }
-    const tints = ['#ffffff', '#cfd8ff', '#ffe9cf', '#ffd2c2'];
-    for (let i = 0; i < 230; i++) { const s = (0.6 + rnd() * rnd() * 1.6) * dpr; g.globalAlpha = 0.25 + rnd() * 0.6; g.fillStyle = tints[(rnd() * 4) | 0]; g.fillRect(rnd() * w, rnd() * h, s, s); }
     g.globalAlpha = 1; sky = c;
+    const tints = ['#ffffff', '#cfd8ff', '#ffe9cf', '#ffd2c2'], T = Math.round(TILE * dpr); tiles = [];
+    for (const [n, big] of [[150, 1], [70, 1.9]]) {                    // far layer: many faint stars; near layer: fewer, brighter
+      const [tc, tg] = make(T, T); if (!tg) break;
+      for (let i = 0; i < n; i++) {
+        const s = (0.6 + rnd() * rnd() * 1.6 * big) * dpr, x = rnd() * T, y = rnd() * T;
+        tg.globalAlpha = 0.25 + rnd() * 0.6; tg.fillStyle = tints[(rnd() * 4) | 0]; tg.fillRect(x, y, s, s);
+      }
+      tiles.push(tc);
+    }
+    twinkles.length = 0;
+    for (let i = 0; i < 14; i++) twinkles.push({ x: rnd() * TILE, y: rnd() * TILE, r: 0.8 + rnd() * 1.1, ph: rnd() * TAU, sp: 0.6 + rnd() * 1.8, c: tints[(rnd() * 4) | 0] });
+  }
+  // Moves the star tiles by however far the view has moved on screen since the last frame.
+  function drawSky(cx, cy, dt) {
+    if (sky) ctx.drawImage(sky, 0, 0, W, H); else { ctx.fillStyle = '#0a0c1c'; ctx.fillRect(0, 0, W, H); }
+    if (!tiles.length) return;
+    if (skyView && skyView.S === S) {
+      const dx = clamp((cx - skyView.x) * S, -80, 80), dy = clamp(-(cy - skyView.y) * S, -80, 80);
+      if (isFinite(dx) && isFinite(dy)) [0.025, 0.07].forEach((k, i) => { skyOff[i][0] = (skyOff[i][0] - dx * k) % TILE; skyOff[i][1] = (skyOff[i][1] - dy * k) % TILE; });
+    }
+    skyView = { x: cx, y: cy, S };
+    const now = performance.now() / 1000;
+    tiles.forEach((tc, i) => {
+      const ox = ((skyOff[i][0] % TILE) + TILE) % TILE - TILE, oy = ((skyOff[i][1] % TILE) + TILE) % TILE - TILE;
+      for (let x = ox; x < W; x += TILE) for (let y = oy; y < H; y += TILE) {
+        ctx.drawImage(tc, x, y, TILE, TILE);
+        if (i === 1) for (const s of twinkles) {                     // a slow shimmer, with a brief glint now and then
+          const a = 0.35 + 0.35 * Math.sin(now * s.sp + s.ph), px = x + s.x, py = y + s.y;
+          if (px < -4 || px > W + 4 || py < -4 || py > H + 4) continue;
+          ctx.globalAlpha = a; ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(px, py, s.r, 0, TAU); ctx.fill();
+          if (a > 0.62) { ctx.globalAlpha = (a - 0.62) * 2.2; ctx.fillRect(px - 5 * s.r, py - 0.4, 10 * s.r, 0.8); ctx.fillRect(px - 0.4, py - 5 * s.r, 0.8, 10 * s.r); }
+        }
+      }
+    });
+    ctx.globalAlpha = 1;
   }
   function drawStar(b, px, py, rp) {
     const gr = Math.min(rp * 5, rp + 190);
@@ -1460,18 +1661,48 @@ button:disabled { opacity: 0.4; cursor: default; }
   }
   function drawBody(b, px, py, rp, lx, ly) {
     if (b.kind === 'star' || b.kind === 'ns' || b.kind === 'wd') { drawStar(b, px, py, rp); return; }
-    if (b.kind === 'bh') {                                            // a black disc inside a thin ring of bent light
-      const g = ctx.createRadialGradient(px, py, rp, px, py, rp + 12);
-      g.addColorStop(0, 'rgba(183,140,255,0.55)'); g.addColorStop(1, 'rgba(183,140,255,0)');
+    if (b.kind === 'bh') {                                            // a black disc inside a ring of bent light and a faint, turning disc of hot gas
+      const halo = rp * 1.6 + 14, spin = performance.now() / 1000 * 0.7;
+      ctx.globalCompositeOperation = 'lighter';
+      let g = ctx.createRadialGradient(px, py, rp, px, py, halo * 1.8);
+      g.addColorStop(0, 'rgba(255,170,90,0.28)'); g.addColorStop(0.35, 'rgba(183,120,255,0.12)'); g.addColorStop(1, 'rgba(120,80,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, halo * 1.8, 0, TAU); ctx.fill();
+      ctx.lineWidth = Math.max(1.5, rp * 0.18);
+      for (let i = 0; i < 3; i++) {                                    // swirling arcs, brighter on the side moving towards us
+        ctx.strokeStyle = i ? 'rgba(255,190,120,0.22)' : 'rgba(255,225,170,0.45)';
+        ctx.beginPath(); ctx.ellipse(px, py, rp * (1.9 + i * 0.55) + 4, (rp * (1.9 + i * 0.55) + 4) * 0.32, -0.3, spin + i * 2.1, spin + i * 2.1 + 2.4); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      g = ctx.createRadialGradient(px, py, rp, px, py, rp + 12);
+      g.addColorStop(0, 'rgba(183,140,255,0.6)'); g.addColorStop(1, 'rgba(183,140,255,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp + 12, 0, TAU); ctx.fill();
       ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#d9c2ff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px, py, rp + 1, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = '#f1e4ff'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(px, py, rp + 1, 0, TAU); ctx.stroke();
       return;
     }
-    if (b.kind === 'probe') {
-      ctx.fillStyle = b.id === probeId ? '#ffc24b' : '#ffffff'; ctx.beginPath();
-      ctx.moveTo(px, py - 4.5); ctx.lineTo(px + 4.5, py); ctx.lineTo(px, py + 4.5); ctx.lineTo(px - 4.5, py); ctx.closePath(); ctx.fill();
+    if (b.kind === 'probe') {                                         // a small arrowhead pointing where it is going, with a flame while the engine fires
+      const par = parentOf(b.x, b.y, b), vx = b.vx - (par ? par.vx : 0), vy = b.vy - (par ? par.vy : 0), an = Math.atan2(-vy, vx), age = performance.now() - b.fT;
+      const mine = b.id === probeId;
+      if (age < 160) {
+        const fa = Math.atan2(b.fy, -b.fx), len = 9 + vrand() * 7;    // on screen, the flame points away from the push
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(px, py, 0, px, py, len + 4); g.addColorStop(0, 'rgba(255,230,160,0.9)'); g.addColorStop(1, 'rgba(255,110,40,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(px + Math.cos(fa) * (len + 4), py + Math.sin(fa) * (len + 4));
+        ctx.lineTo(px + Math.cos(fa + 2.2) * 3, py + Math.sin(fa + 2.2) * 3); ctx.lineTo(px + Math.cos(fa - 2.2) * 3, py + Math.sin(fa - 2.2) * 3); ctx.closePath(); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      if (mine) { ctx.strokeStyle = 'rgba(255,194,75,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, 9 + Math.sin(performance.now() / 260) * 1.5, 0, TAU); ctx.stroke(); }
+      ctx.fillStyle = mine ? '#ffc24b' : '#ffffff'; ctx.beginPath();
+      ctx.moveTo(px + Math.cos(an) * 6, py + Math.sin(an) * 6); ctx.lineTo(px + Math.cos(an + 2.5) * 4.5, py + Math.sin(an + 2.5) * 4.5);
+      ctx.lineTo(px + Math.cos(an + Math.PI) * 1.8, py + Math.sin(an + Math.PI) * 1.8); ctx.lineTo(px + Math.cos(an - 2.5) * 4.5, py + Math.sin(an - 2.5) * 4.5); ctx.closePath(); ctx.fill();
       return;
+    }
+    if (rp < 7 && !b.molten) {                                        // a soft glow, so a far-off planet still reads as a coloured point
+      ctx.globalCompositeOperation = 'lighter';
+      const gr = rp * 3.4, g = ctx.createRadialGradient(px, py, rp * 0.4, px, py, gr);
+      g.addColorStop(0, rgba(b.color, 0.32)); g.addColorStop(1, rgba(b.color, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, gr, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
     }
     if (b.cls === 'comet') {                                          // the tail always points away from the star and grows as the comet warms
       const len = clamp(26 * Math.sqrt(b.flux), 0, 90), tx = px - lx * len, ty = py - ly * len;
@@ -1513,9 +1744,19 @@ button:disabled { opacity: 0.4; cursor: default; }
     const o = origin(), cx = o.x + cam.x, cy = o.y + cam.y;
     const x = (ptr.x0 - W / 2) / S + cx, y = (H / 2 - ptr.y0) / S + cy;
     const dx = ptr.x0 - ptr.x, dy = -(ptr.y0 - ptr.y), len = Math.hypot(dx, dy) || 1;
-    const ref = parentOf(x, y), d = ref ? Math.hypot(x - ref.x, y - ref.y) : 1;
-    const vc = ref ? Math.sqrt(G * ref.m / d) : 1, sp = vc * len / 90;   // a 90 pixel pull gives exactly circular speed
+    const ref = refOf(x, y), d = ref ? Math.hypot(x - ref.x, y - ref.y) : 1;
+    const vc = ref ? Math.sqrt(G * ref.m / d) : 1;
+    if (ref && d > 0 && !mission && (opt.snap || ptr.shift)) {          // snapped: exactly circular, going round the way the drag points
+      const rx = (x - ref.x) / d, ry = (y - ref.y) / d, sg = rx * dy - ry * dx >= 0 ? 1 : -1;
+      return { x, y, ref, sp: vc, snap: true, vx: ref.vx - ry * sg * vc, vy: ref.vy + rx * sg * vc };
+    }
+    const sp = vc * len / 90;                                         // a 90 pixel pull gives exactly circular speed
     return { x, y, ref, sp, vx: (ref ? ref.vx : 0) + dx / len * sp, vy: (ref ? ref.vy : 0) + dy / len * sp };
+  }
+  function arrow(x0, y0, x1, y1, col) {
+    const an = Math.atan2(y1 - y0, x1 - x0);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(an) * 6, y1 - Math.sin(an) * 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 10 * Math.cos(an - 0.42), y1 - 10 * Math.sin(an - 0.42)); ctx.lineTo(x1 - 10 * Math.cos(an + 0.42), y1 - 10 * Math.sin(an + 0.42)); ctx.closePath(); ctx.fill();
   }
   function tag(text, x, y, col) {
     const w = ctx.measureText(text).width + 14;
@@ -1546,8 +1787,12 @@ button:disabled { opacity: 0.4; cursor: default; }
   }
   function draw(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (sky) ctx.drawImage(sky, 0, 0, W, H); else { ctx.fillStyle = '#0a0c1c'; ctx.fillRect(0, 0, W, H); }
     const o = origin(), cx = o.x + cam.x, cy = o.y + cam.y;
+    drawSky(cx, cy, dt);
+    if (shake > 0.01) {                                                // a big impact shakes the view for a moment
+      const a = shake * shake * 9; ctx.setTransform(dpr, 0, 0, dpr, (vrand() - 0.5) * a * dpr, (vrand() - 0.5) * a * dpr);
+      shake = Math.max(0, shake - dt * 1.4);
+    } else shake = 0;
     const X = x => (x - cx) * S + W / 2, Y = y => H / 2 - (y - cy) * S;
     ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
 
@@ -1572,14 +1817,20 @@ button:disabled { opacity: 0.4; cursor: default; }
     if (opt.orbits || opt.soi || opt.lagrange) {
       const par = new Map(); for (const b of bodies) par.set(b, parentOf(b.x, b.y, b));
       ctx.lineWidth = 1;
+      const conic = !!ctx.createConicGradient;
       for (const b of bodies) {
         const p = par.get(b); if (!p || p.m < b.m || b.kind === 'probe') continue;
         const rx = b.x - p.x, ry = b.y - p.y;
-        if (opt.orbits && !b.frag) {                                   // the ellipse each body is on at this instant
-          const el = elements(rx, ry, b.vx - p.vx, b.vy - p.vy, G * (b.m + p.m)), ap = el.a * S;
+        if (opt.orbits && !b.frag) {                                   // the ellipse each body is on at this instant, brightest just behind the body
+          const q = refOf(b.x, b.y, b) || p, el = elements(b.x - q.x, b.y - q.y, b.vx - q.vx, b.vy - q.vy, G * (b.m + q.m)), ap = el.a * S;
           if (el.a > 0 && el.e < 0.995 && ap > 4 && ap < 30000) {
-            ctx.strokeStyle = b.color; ctx.globalAlpha = 0.22; ctx.beginPath();
-            ctx.ellipse(X(p.x - el.a * el.e * Math.cos(el.w)), Y(p.y - el.a * el.e * Math.sin(el.w)), ap, ap * Math.sqrt(1 - el.e * el.e), -el.w, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+            const ex = X(q.x - el.a * el.e * Math.cos(el.w)), ey = Y(q.y - el.a * el.e * Math.sin(el.w));
+            if (conic) {
+              // canvas angles run clockwise on screen, so a body going anticlockwise (h > 0) leaves its wake at larger angles
+              const g = ctx.createConicGradient(Math.atan2(Y(b.y) - ey, X(b.x) - ex), ex, ey), hi = rgba(b.color, 0.6), lo = rgba(b.color, 0.05);
+              g.addColorStop(0, el.h >= 0 ? hi : lo); g.addColorStop(1, el.h >= 0 ? lo : hi); ctx.strokeStyle = g;
+            } else { ctx.strokeStyle = b.color; ctx.globalAlpha = 0.22; }
+            ctx.beginPath(); ctx.ellipse(ex, ey, ap, ap * Math.sqrt(1 - el.e * el.e), -el.w, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
           }
         }
         if (opt.soi && b.cls !== 'comet' && !b.frag) {                 // inside this circle the body's own gravity wins
@@ -1679,19 +1930,23 @@ button:disabled { opacity: 0.4; cursor: default; }
           if (r > 0 && Math.abs(px) < 20000 && Math.abs(py) < 20000) { if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py); pen = true; } else pen = false;
         }
         ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-        const roche = tmp.kind === 'planet' && tmp.cls !== 'comet' && a.ref.m > 10 * tmp.m ? 2.44 * tmp.R * Math.cbrt(a.ref.m / tmp.m) : 0;
+        const roche = tearR(a.ref.main || a.ref, tmp), turn = precession(G * (a.ref.m + m.m), el);
         if (el.peri < a.ref.R + tmp.R) { label += ` · hits ${the(a.ref.name)}`; bad = true; }
-        else if (el.peri < roche) { label += ' · torn apart at closest approach'; bad = true; }
+        else if (el.peri < roche) { label += tmp.kind === 'star' ? ' · torn apart by tides at closest approach' : ' · torn apart at closest approach'; bad = true; }
         else if (el.e >= 1) { label += ` · escapes ${the(a.ref.name)}`; bad = true; }
-        else label += ` · e ${el.e.toFixed(2)} · period ${fmtTime(el.period)}`;
+        else label += ` · e ${el.e.toFixed(2)} · period ${fmtTime(el.period)}` + (el.e > 0.5 ? ` · closest ${fmtDist(el.peri)}` : '') + (turn >= 0.1 ? ` · turns ${prec(turn)}° a lap` : '');
+        if (a.snap) label = 'circular · ' + label;
       }
       ctx.strokeStyle = '#8b90b8'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
       ctx.beginPath(); ctx.moveTo(ptr.x0, ptr.y0); ctx.lineTo(ptr.x, ptr.y); ctx.stroke(); ctx.setLineDash([]);
+      const rvx = a.vx - (a.ref ? a.ref.vx : 0), rvy = a.vy - (a.ref ? a.ref.vy : 0), rv = Math.hypot(rvx, rvy) || 1, al = a.snap ? 44 : clamp(Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0), 14, 160);
+      arrow(ptr.x0, ptr.y0, ptr.x0 + rvx / rv * al, ptr.y0 - rvy / rv * al, bad ? '#ff6b5e' : '#6ee7d8');   // which way it will set off
       ctx.fillStyle = '#e9ebff'; ctx.beginPath(); ctx.arc(ptr.x0, ptr.y0, 4, 0, TAU); ctx.fill();
       ctx.font = '500 13px "IBM Plex Mono", monospace';
       tag(label, clamp(ptr.x0, Math.min(W / 2, 170), Math.max(W / 2, W - 170)), ptr.y0 - 16, bad ? '#ff6b5e' : '#6ee7d8');
     }
 
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);                            // the readouts below stay still while the sky shakes
     // scale bar
     let len = 110 / S, unit = 'AU';
     if (len < 0.005) { len *= AU_KM; unit = 'km'; }
@@ -1700,12 +1955,43 @@ button:disabled { opacity: 0.4; cursor: default; }
     ctx.moveTo(W - 16 - bar, 18); ctx.lineTo(W - 16 - bar, 24); ctx.lineTo(W - 16, 24); ctx.lineTo(W - 16, 18); ctx.stroke();
     ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#8b90b8';
     ctx.fillText(`${nice >= 1000 ? Math.round(nice).toLocaleString('en-US') : +nice.toPrecision(1)} ${unit}`, W - 16, 40);
-    if (!paused && !rewinding && !overlay && rateNow < rate * 0.8) { ctx.fillStyle = '#ffc24b'; ctx.fillText(rateCap < rate ? `slow motion for the flyby: ${fmtTime(rateNow)}/s` : `slowed to ${fmtTime(rateNow)}/s to resolve a close orbit`, W - 16, 56); }
+    if (!paused && !rewinding && !overlay && rateNow < rate * 0.8) {
+      ctx.fillStyle = '#ffc24b';
+      ctx.fillText(rateCap < rate ? (capWhy === 'burn' ? `engine firing, time slowed to ${fmtTime(rateNow)}/s` : `slow motion for the flyby: ${fmtTime(rateNow)}/s`) : `slowed to ${fmtTime(rateNow)}/s to resolve a close orbit`, W - 16, 56);
+    }
 
     if (flash > 0) { ctx.fillStyle = `rgba(255,240,210,${flash * 0.85})`; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 1.2); }
-    if (rewinding) { ctx.fillStyle = '#ffc24b'; ctx.textAlign = 'center'; ctx.font = '500 13px "IBM Plex Mono", monospace'; ctx.fillText(hist.length > 1 ? '◀◀ rewinding' : '◀◀ start of tape', W / 2, 24); }
+    ctx.textAlign = 'center'; ctx.font = '500 13px "IBM Plex Mono", monospace';
+    if (rewinding) { ctx.fillStyle = '#ffc24b'; ctx.fillText(hist.length > 1 ? '◀◀ rewinding' : '◀◀ start of tape', W / 2, 24); }
+    else if (paused && !overlay) {
+      const held = ms && ms.hold;
+      let txt = held ? 'Time is held while you aim. It starts when the probe leaves.' : '❚❚ paused';
+      if (held && ctx.measureText(txt).width + 22 > W - 32) txt = 'Time held until launch';
+      const w = ctx.measureText(txt).width + 22, y = bannerY(w); ctx.fillStyle = 'rgba(10,12,28,0.82)'; ctx.fillRect(W / 2 - w / 2, y, w, 22);
+      ctx.fillStyle = held ? '#6ee7d8' : '#ffc24b'; ctx.fillText(txt, W / 2, y + 15);
+    }
+    for (const c of cheers) {                                          // a star bursts out when a goal is reached
+      c.t += dt; const k = c.t / 1.6, x = W / 2, y = H * 0.38, r = 24 + 70 * Math.sqrt(k);
+      ctx.globalAlpha = clamp(1.4 * (1 - k), 0, 1); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6); g.addColorStop(0, 'rgba(255,214,120,0.55)'); g.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + c.n, r0 = r * 0.7, r1 = r * (1.1 + 0.25 * (i % 2)); ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke(); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#ffc24b';
+      ctx.font = `700 ${Math.round(44 + 36 * Math.min(1, k * 4))}px "Bricolage Grotesque", sans-serif`; ctx.fillText('★', x, y + 16);
+      ctx.font = '500 14px "IBM Plex Mono", monospace'; ctx.fillStyle = '#e9ebff'; ctx.fillText(c.text, x, y + 30 + r);
+      ctx.globalAlpha = 1;
+    }
+    if (cheers.length) cheers = cheers.filter(c => c.t < 1.6);
   }
 
+  function bannerY(w) {                                              // below the goal card when the two would overlap (narrow screens)
+    const g = document.getElementById('goal');
+    if (!mission || !g || g.hidden || !g.getBoundingClientRect) return 10;
+    const r = g.getBoundingClientRect(), c = cv.getBoundingClientRect();
+    if (!(r.bottom > r.top) || r.right - c.left < W / 2 - w / 2 - 6) return 10;
+    return Math.max(10, r.bottom - c.top + 8);
+  }
   function spray() {
     const o = origin(), x0 = (ptr.x - W / 2) / S + o.x + cam.x, y0 = (H / 2 - ptr.y) / S + o.y + cam.y, ref = parentOf(x0, y0);
     for (let i = 0; i < 4; i++) {
@@ -1735,13 +2021,21 @@ button:disabled { opacity: 0.4; cursor: default; }
     else if (!paused && !overlay && dt > 0) {
       if (ptr && tool === 'dust') spray();
       if (opt.aging) ageStars(dt);
-      rateCap = flybyCap();
+      const fc = flybyCap(), bc = burnCap(); rateCap = Math.min(fc, bc); capWhy = bc < fc ? 'burn' : 'flyby';
       const done = advance(dt);
       rateNow += (done / dt - rateNow) * 0.1;
       trackProbes();
       missionTick(done);
       snapClock += dt;
       if (snapClock >= 0.25) { snapClock = 0; hist.push(snap()); if (hist.length > 80) hist.shift(); }
+    }
+    if (zoomGoal) {                                                    // ease towards a new zoom or view centre instead of jumping
+      S *= Math.pow(zoomGoal / S, 1 - Math.exp(-dt * 9));
+      if (Math.abs(Math.log(zoomGoal / S)) < 0.004) { S = zoomGoal; zoomGoal = null; }
+    }
+    if (camGoal) {
+      const k = 1 - Math.exp(-dt * 6); cam.x += (camGoal.x - cam.x) * k; cam.y += (camGoal.y - cam.y) * k;
+      if (Math.hypot(camGoal.x - cam.x, camGoal.y - cam.y) * S < 0.5) { cam.x = camGoal.x; cam.y = camGoal.y; camGoal = null; }
     }
     updatePrediction();
     draw(dt);
@@ -1763,9 +2057,9 @@ button:disabled { opacity: 0.4; cursor: default; }
     touches.set(e.pointerId, p);
     if (touches.size >= 2) {                                          // a second finger turns the gesture into pinch-and-pan
       const [a, b] = [...touches.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; ptr = null; return;
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; ptr = null; camGoal = null; zoomGoal = null; return;
     }
-    ptr = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, cx: cam.x, cy: cam.y, pred: null };
+    ptr = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, cx: cam.x, cy: cam.y, pred: null, shift: !!e.shiftKey };
     if (tool === 'dust') $('hint').hidden = true;
   });
   cv.addEventListener('pointermove', e => {
@@ -1778,9 +2072,9 @@ button:disabled { opacity: 0.4; cursor: default; }
       pinch.d = d; pinch.x = x; pinch.y = y; return;
     }
     if (!ptr) return;
-    ptr.x = p.x; ptr.y = p.y;
+    ptr.x = p.x; ptr.y = p.y; ptr.shift = !!e.shiftKey;
     if (Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 5) ptr.moved = true;
-    if (tool === 'move' && ptr.moved) { cam.x = ptr.cx - (p.x - ptr.x0) / S; cam.y = ptr.cy + (p.y - ptr.y0) / S; }
+    if (tool === 'move' && ptr.moved) { camGoal = null; cam.x = ptr.cx - (p.x - ptr.x0) / S; cam.y = ptr.cy + (p.y - ptr.y0) / S; }
   });
   cv.addEventListener('pointerup', e => {
     touches.delete(e.pointerId);
@@ -1792,13 +2086,13 @@ button:disabled { opacity: 0.4; cursor: default; }
         const d = Math.hypot((b.x - cx) * S + W / 2 - ptr.x0, H / 2 - (b.y - cy) * S - ptr.y0) - Math.max(MINPX[b.cls || b.kind] || 3, b.R * S);
         if (d < 14 && d < bd) { best = b; bd = d; }
       }
-      follow(best ? best.id : 0);
+      follow(best ? best.id : 0, null, true);
       if (best && best.kind === 'probe') { probeId = best.id; pred = null; }
       say(best ? 'Following ' + the(best.name) + '. Tap empty space to let go.' : HINTS[tool]);
     } else if (tool === 'probe' && ptr.moved) launchProbe();
     else if (tool === 'launch' && ptr.moved) {
       if (bodies.length >= MAX_BODIES - 10) say('The sky is full. Clear some bodies first.');
-      else { const a = launchState(), m = MASSES[massIx]; addBody({ name: m.name, m: m.m, kind: m.kind, cls: m.cls, x: a.x, y: a.y, vx: a.vx, vy: a.vy, user: true }); if (!mission) $('hint').hidden = true; }
+      else { const a = launchState(), m = MASSES[massIx]; addBody({ name: m.name, m: m.m, kind: m.kind, cls: m.cls, x: a.x, y: a.y, vx: a.vx, vy: a.vy, user: true }); thwip(); if (!mission) $('hint').hidden = true; }
     }
     ptr = null;
   });
@@ -1822,14 +2116,27 @@ button:disabled { opacity: 0.4; cursor: default; }
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) rw.addEventListener(ev, () => { rewinding = false; rw.setAttribute('aria-pressed', false); });
   rw.addEventListener('click', e => { if (e.detail === 0) for (let i = 0; i < 12; i++) stepBack(); });
   rw.addEventListener('contextmenu', e => e.preventDefault());
-  $('b-in').addEventListener('click', () => setZoom(S * 1.6));
-  $('b-out').addEventListener('click', () => setZoom(S / 1.6));
+  const zoomBy = k => zoomSmooth((zoomGoal || S) * k);
+  $('b-in').addEventListener('click', () => zoomBy(1.6));
+  $('b-out').addEventListener('click', () => zoomBy(1 / 1.6));
   $('b-fit').addEventListener('click', () => {
-    follow(0); cam.x = cam.y = 0;
+    follow(0); camGoal = { x: 0, y: 0 };
     let r = 0; for (const b of bodies) r = Math.max(r, Math.hypot(b.x, b.y));
-    if (r) setZoom(0.44 * Math.min(W, H) / r);
+    if (r) zoomSmooth(0.44 * Math.min(W, H) / r);
   });
   $('b-clear').addEventListener('click', () => load('empty'));
+  function remove(b) {                                                 // take one body out of the sky (rewind brings it back)
+    if (!b) return;
+    if (b.id === probeId) { probeId = 0; pred = null; }
+    follow(0, b); b.dead = true; bodies = bodies.filter(x => !x.dead); E0 = null; listDirty = true;
+    say(`${The(b.name)} was removed. Hold rewind to bring it back.`);
+  }
+  $('i-del').addEventListener('click', () => remove(bodies.find(b => b.id === followId)));
+  $('i-free').addEventListener('click', () => { follow(0); say(HINTS[tool]); });
+  $('m-follow').addEventListener('click', () => { if (probeId) follow(probeId, null, true); updateMission(); });
+  $('m-ftarget').addEventListener('click', () => { const p = bodies.find(b => b.id === probeId); if (p && p.target) follow(p.target, null, true); updateMission(); });
+  $('b-keys').addEventListener('click', () => openCard('help'));
+  $('hp-close').addEventListener('click', closeCards);
   $('b-options').addEventListener('click', e => { const el = $('options'); el.hidden = !el.hidden; e.currentTarget.setAttribute('aria-pressed', !el.hidden); });
 
   $('o-rel').addEventListener('change', e => { opt.rel = e.target.checked; E0 = null; });
@@ -1839,15 +2146,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   $('o-lagrange').addEventListener('change', e => { opt.lagrange = e.target.checked; });
   $('o-soi').addEventListener('change', e => { opt.soi = e.target.checked; });
   $('b-nova').addEventListener('click', () => nova());
-  $('o-sound').addEventListener('change', e => {
-    soundOn = e.target.checked;
-    if (soundOn && !ac) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) { ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); }
-    }
-    if (ac && ac.state === 'suspended') ac.resume();
-    syncSound();
-  });
+  $('o-sound').addEventListener('change', e => setSound(e.target.checked));
+  $('b-sound').addEventListener('click', () => setSound(!soundOn));
+  $('o-snap').addEventListener('change', e => { opt.snap = e.target.checked; });
 
   // probe controls: a tap is a small nudge, holding keeps firing
   $('m-target').addEventListener('change', e => {
@@ -1859,11 +2160,11 @@ button:disabled { opacity: 0.4; cursor: default; }
   $('burns').addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     try { b.setPointerCapture(e.pointerId); } catch (err) {}
-    let n = 0; stopBurn(); burn(b.dataset.burn, 0.01); updateMission();
-    burnTimer = setInterval(() => { burn(b.dataset.burn, ++n > 10 ? 0.05 : 0.01); updateMission(); }, 100);
+    let n = 0; stopBurn(); userBurn(b.dataset.burn, 0.01);
+    burnTimer = setInterval(() => { n++; userBurn(b.dataset.burn, n > 30 ? 0.1 : n > 10 ? 0.05 : 0.01); }, 100);   // holding fires harder and harder
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('burns').addEventListener(ev, stopBurn);
-  $('burns').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled && e.detail === 0) { burn(b.dataset.burn, 0.05); updateMission(); } });
+  $('burns').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled && e.detail === 0) userBurn(b.dataset.burn, 0.05); });
   $('burns').addEventListener('contextmenu', e => e.preventDefault());
 
   // saved systems
@@ -1914,7 +2215,14 @@ button:disabled { opacity: 0.4; cursor: default; }
     return { got, over: got === 3, text: !users().length ? 'Launch a planet into the green band.' : `${inz} in the zone, ${n} there long enough · longest stay ${fmtTime(Math.min(best, need))} of ${fmtTime(need)}` };
   }
   // A probe flight to one target. Stars: arrive, pass close, and pass close with fuel to spare.
-  const flight = o => Object.assign({ group: 'Deep space', rate: 'd1', cruise: 'd10', fuel: 0.5, near: g => 100 * g.R, close: g => 20 * g.R,
+  // Time until a body on this orbit next reaches its closest point, given that it is falling inwards now.
+  function toPeri(el, r, mu) {
+    if (el.e === 1 || !(el.e > 0)) return 0;
+    const a = Math.abs(el.a), n = Math.sqrt(mu / (a * a * a));
+    if (el.e > 1) { const F = Math.acosh(Math.max(1, (1 + r / a) / el.e)); return (el.e * Math.sinh(F) - F) / n; }
+    const E = Math.acos(clamp((1 - r / a) / el.e, -1, 1)); return (E - el.e * Math.sin(E)) / n;   // by symmetry: as long as it would take to climb back out to here
+  }
+  const flight = o => Object.assign({ group: 'Deep space', rate: 'd1', cruise: 'd10', fuel: 0.5, hold: true, near: g => 100 * g.R, close: g => 20 * g.R,
     setup() { solarSystem(this.dy, true, this.extra); return { extent: this.extent, rate: this.rate, tool: 'probe' }; },
     goals() { const g = named(this.target); return [`Fly a probe within ${fmtDist(this.near(g))} of ${the(this.target)}`, `Pass within ${fmtDist(this.close(g))}`, `Pass that close with ${this.fuel} km/s of fuel left`]; },
     tick() {
@@ -1963,12 +2271,48 @@ button:disabled { opacity: 0.4; cursor: default; }
     flight({ id: 'venus', title: 'Venus flyby', target: 'Venus', dy: 0.95, extent: 1.5, fuel: 2.5, brief: 'Send a probe to the planet next door, closer to the Sun.',
       hint: 'To fall towards the Sun a probe has to lose speed. Fling it backwards, against the arrow that shows Earth\'s direction of travel, at about 3 km/s. Then adjust until the label shows a close pass.' }),
     flight({ id: 'mars', title: 'Mars flyby', target: 'Mars', dy: 1.08, extent: 2.1, fuel: 2.3, brief: 'Send a probe outward to Mars.',
-      hint: 'Fling the probe forwards, along the arrow that shows Earth\'s direction of travel, at about 3 km/s. If no aim gets close, let a few weeks pass and try again: the planets have to line up.' }),
+      hint: 'Fling the probe forwards, along the arrow that shows Earth\'s direction of travel, at about 3 km/s. If no aim gets close, press Resume, let a few weeks pass and try again: the planets have to line up.' }),
+    { id: 'marsorbit', group: 'Deep space', title: 'Mars orbiter', fresh: true, target: 'Mars', dy: 1.08, cruise: 'd10', hold: true, orbiter: true,
+      deimos: 23460 / AU_KM, phobos: 9376 / AU_KM, need: 10 * DAY, near: g => 100 * g.R,
+      brief: 'Flying past is the easy part. Brake at the right moment and stay in orbit around Mars.',
+      goals: ['Put a probe in orbit around Mars and keep it there for 10 days', 'Orbit closer in than the moon Deimos: never more than 23,460 km from Mars\'s centre', 'Closer in than Phobos: never more than 9,376 km'],
+      hint: 'Aim for a pass a few thousand km above the surface (Mars is 3,390 km across from centre to surface): the lower the pass, the less braking it needs. As the probe swings through its closest point, hold Slow down until the panel says it has been caught. Time slows while the engine fires.',
+      setup() { solarSystem(this.dy, true); return { extent: 2.1, rate: 'd1', tool: 'probe' }; },
+      tick(dt) {
+        const g = named('Mars'); if (!g) return { got: 0, over: false, text: 'Mars is gone. Restart to try again.' };
+        let got = 0, act = null, lead = null;
+        for (const p of users(b => b.kind === 'probe')) {
+          const rx = p.x - g.x, ry = p.y - g.y, vx = p.vx - g.vx, vy = p.vy - g.vy, r = Math.hypot(rx, ry), mu = G * (g.m + p.m);
+          const el = elements(rx, ry, vx, vy, mu), apo = el.a * (1 + el.e), bound = el.e < 1 && el.a > 0 && apo < 0.5 * g.hill && el.peri > g.R;
+          if (bound) { p.stay += dt; p.s1 = apo < this.deimos ? p.s1 + dt : 0; p.s2 = apo < this.phobos ? p.s2 + dt : 0; } else p.stay = p.s1 = p.s2 = 0;
+          const st = p.s2 >= this.need ? 3 : p.s1 >= this.need ? 2 : p.stay >= this.need ? 1 : 0;
+          if (st > p.aux) p.aux = st; if (p.aux > got) got = p.aux;
+          if (!lead || p.stay > lead.stay) lead = p;
+          if (p.id === probeId) act = { p, r, rd: rx * vx + ry * vy, v: Math.hypot(vx, vy), vesc: Math.sqrt(2 * mu / r), el, apo, bound };
+        }
+        if (act && act.bound && !ms.caught) {                            // the moment of capture: settle the camera on Mars and slow the clock
+          ms.caught = true; say(`Caught! ${act.p.name} is in orbit around Mars, ${fmtDist(act.el.peri)} to ${fmtDist(act.apo)} from its centre.`);
+          if (rate > RATES.d1) { rate = RATES.d1; $('rate').value = 'd1'; }
+          follow(g.id, null, true); zoomSmooth(0.4 * Math.min(W, H) / Math.max(act.apo, 4 * g.R));
+        }
+        if (act && !act.bound && ms.caught && act.r > 0.5 * g.hill) ms.caught = false;
+        let text;
+        if (!act) text = lead ? `Best stay so far ${fmtTime(Math.min(lead.stay, this.need))}. Launch another probe.` : 'Drag to aim at Mars. Time stands still until the probe leaves.';
+        else if (act.bound) text = `In orbit, ${fmtDist(act.el.peri)} to ${fmtDist(act.apo)} from Mars's centre · ${fmtTime(Math.min(act.p.stay, this.need))} of 10 d` + (got < 3 && act.p.dv > 0 ? ' · a burn at the closest point lowers the far side' : '');
+        else if (act.r > g.hill) text = pred && pred.best && pred.tgName === 'Mars' && act.p.target === g.id
+          ? (pred.hit === 'Mars' ? 'On course to hit Mars. Turn a little to miss it.' : `On course to pass ${fmtDist(pred.best.d)} from Mars's centre, ${fmtDist(Math.max(0, pred.best.d - g.R))} above the ground, in ${fmtTime(pred.best.tau)}.`) : 'In flight.';
+        else {
+          const tp = act.rd < 0 ? toPeri(act.el, act.r, G * (g.m + act.p.m)) : 0;
+          text = `${prec(act.v * KMS)} km/s against Mars · it has to drop below ${prec(act.vesc * KMS)} km/s here to be caught · `
+            + (act.el.peri < g.R ? 'this path hits Mars: turn or speed up a little' : act.rd < 0 ? (tp < 400 ? 'at the closest point: hold Slow down now' : `closest point, ${fmtDist(act.el.peri)} from the centre, in ${fmtTime(tp)}`) : 'past the closest point: braking now costs more');
+        }
+        return { got, text, over: got === 3 || (got > 0 && lead && lead.stay > 30 * DAY) };
+      } },
     flight({ id: 'jupiter', title: 'Jupiter direct', target: 'Jupiter', dy: 0.6, extent: 6.2, cruise: 'd30', budget: 7, fuel: 0.3, brief: 'A long climb to the giant planet. It takes nearly all the fuel there is.',
       hint: 'Forwards along Earth\'s direction of travel at close to 9 km/s. The flight takes about two and a half years, so raise the speed once the probe is on course. It slows down by itself for the flyby.' }),
     flight({ id: 'saturn', title: 'Slingshot to Saturn', target: 'Saturn', dy: -2.7, extent: 10.5, cruise: 'd100', budget: 7, fuel: 0.1, brief: 'There is not enough fuel to reach Saturn. Steal the speed from Jupiter.',
       hint: 'Aim at Jupiter first, then shift the aim a little so the path passes just behind it. Jupiter bends the path outward and throws the probe on to Saturn. Pause, and use small burns to tune the pass.' }),
-    { id: 'escape', group: 'Deep space', title: 'Leaving home', target: 'Jupiter', budget: 7, quick: 3, fast: 5, brief: 'Use Jupiter to fling a probe out of the Solar System for good.',
+    { id: 'escape', group: 'Deep space', title: 'Leaving home', target: 'Jupiter', budget: 7, quick: 3, fast: 5, hold: true, brief: 'Use Jupiter to fling a probe out of the Solar System for good.',
       goals() { return ['Pass Jupiter and leave faster than the Sun\'s escape speed', `Leave with ${this.quick} km/s to spare`, `Leave with ${this.fast} km/s to spare`]; },
       hint: 'Pass close behind Jupiter, the way a probe bound for Saturn would. The closer the pass, the harder the kick.',
       near: g => 100 * g.R, dy: 0.6, cruise: 'd30',
@@ -2032,7 +2376,54 @@ button:disabled { opacity: 0.4; cursor: default; }
       goals: ['Keep 4 rocky planets in the habitable zone for 20 years', 'Keep 7 there at once', 'Keep 10 there at once'],
       hint: 'Planets tug on each other, and heavy neighbours need more room. Lighter ones can sit closer together, and Mars mass still counts.',
       setup() { sun(); return { extent: 2.4, rate: 'y1', tool: 'launch', mass: 2 }; },
-      keep: inZone, tick() { return zoneTick(20, [4, 7, 10]); } }
+      keep: inZone, tick() { return zoneTick(20, [4, 7, 10]); } },
+    { id: 'binary', group: 'World builder', title: 'Two suns', fresh: true, need: 5, inner: 0.7,
+      brief: 'Kepler-16 b circles two stars at once. Give the pair some planets of their own.',
+      goals() { return [`Keep a planet circling both stars for ${this.need} years`, 'Keep two there at once', `Keep two at once, one of them closer in than Kepler-16 b: never more than ${this.inner} AU from the pair`]; },
+      hint: 'Launch well outside the pair, going the same way round as it: the label then measures against both stars together. Too close and the two stars take turns tugging the planet until it is thrown out; inside about 0.55 AU nothing lasts. The third star needs a near-circle in the narrow band just beyond that, around 0.6 AU.',
+      setup() { SETUPS.kepler16(true); return { extent: 1.1, rate: 'd100', tool: 'launch', mass: 3 }; },
+      tick(dt) {
+        const A = named('Kepler-16 A'), Bs = named('Kepler-16 B'); if (!A || !Bs) return { got: 0, over: false, text: 'One of the stars is gone. Restart to try again.' };
+        const m = A.m + Bs.m, cx = (A.x * A.m + Bs.x * Bs.m) / m, cy = (A.y * A.m + Bs.y * Bs.m) / m, cvx = (A.vx * A.m + Bs.vx * Bs.m) / m, cvy = (A.vy * A.m + Bs.vy * Bs.m) / m;
+        let n = 0, here = 0, best = 0, tight = 0, inside = 0;
+        for (const b of users(b => b.kind === 'planet')) {
+          const rx = b.x - cx, ry = b.y - cy, r = Math.hypot(rx, ry), el = elements(rx, ry, b.vx - cvx, b.vy - cvy, G * (m + b.m));
+          const ok = el.e < 1 && el.a > 0 && r > 0.4 && el.a * (1 + el.e) < 4;   // around both stars, not just one, and still held
+          b.stay = ok ? b.stay + dt : 0; b.s1 = ok && r < this.inner ? b.s1 + dt : 0;   // actual distance: the pair makes the ellipse wobble
+          if (ok) here++; if (b.stay > best) best = b.stay; if (b.s1 > inside) inside = b.s1;
+          if (b.stay >= this.need) n++; if (b.s1 >= this.need) tight++;
+        }
+        const got = n >= 2 && tight ? 3 : n >= 2 ? 2 : n ? 1 : 0;
+        return { got, over: got === 3, text: !users().length ? 'Drag well outside the two stars and let go.'
+          : `${here} circling both stars · ${n} for ${this.need} years · longest ${fmtTime(Math.min(best, this.need))}` + (inside > 0 ? ` · inside ${this.inner} AU for ${fmtTime(Math.min(inside, this.need))}` : '') };
+      } },
+    { id: 'rosette', group: 'Extreme gravity', title: 'Rosette', fresh: true,
+      brief: 'Near a black hole an orbit does not close: it turns a little every lap. Make a star draw a rosette around the one at the centre of the galaxy.',
+      goals: ['Put a star in orbit around Sagittarius A* and let it complete a lap', 'Make relativity turn its orbit by more than 1° a lap', 'More than 10° a lap, without the star being torn apart'],
+      hint: 'Use a short, sideways pull so the star falls in close and swings round. The label shows how much its orbit will turn each lap. A Sun-like star is torn apart if it comes within about 0.75 AU; a red dwarf is smaller and can go closer.',
+      setup() { addBody({ name: 'Sagittarius A*', m: 4.3e6, kind: 'bh', x: 0, y: 0, vx: 0, vy: 0, label: true }); return { extent: 30, rate: 'd10', tool: 'launch', mass: 9 }; },
+      tick(dt) {
+        const h = named('Sagittarius A*'); if (!h) return { got: 0, over: false, text: 'The black hole is gone. Restart to try again.' };
+        let got = 0, lead = null, fast = false;
+        for (const b of users(b => b.kind === 'star')) {
+          const rx = b.x - h.x, ry = b.y - h.y, vx = b.vx - h.vx, vy = b.vy - h.vy, el = elements(rx, ry, vx, vy, G * (h.m + b.m)), rd = rx * vx + ry * vy;
+          if (!(el.e < 1 && el.a > 0)) { b.rd = 0; b.w0 = NaN; continue; }
+          // measure the turn: the direction of the orbit's long axis, read each time the star passes its far point
+          if (b.rd > 0 && rd <= 0) {
+            const fine = el.period > 12 * dt;                         // enough frames per lap to catch the far point cleanly
+            if (fine && b.w0 === b.w0) { const d = el.w - b.w0; b.prec = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; b.aux = Math.max(b.aux, b.prec); }
+            b.w0 = fine ? el.w : NaN; if (!fine) fast = true;
+          }
+          b.rd = rd;
+          const st = Math.abs(b.lap) >= TAU ? (b.aux >= 10 ? 3 : b.aux >= 1 ? 2 : 1) : 0;
+          if (st > got) got = st;
+          b.s1 = el.peri; b.s2 = precession(G * (h.m + b.m), el);
+          if (!lead || Math.abs(b.lap) > Math.abs(lead.lap)) lead = b;
+        }
+        const text = !lead ? 'Drag near the black hole and let go: a short, sideways pull.'
+          : `${(Math.abs(lead.lap) / TAU).toFixed(1)} laps · closest ${fmtDist(lead.s1)} · ` + (fast ? 'too fast to measure: slow time down' : lead.prec ? `turned ${prec(lead.prec)}° last lap (relativity predicts ${prec(lead.s2)}°)` : 'the turn is measured once a lap is done');
+        return { got, over: got === 3, text };
+      } }
   ];
   function mergeProgress(p) {
     if (!p || typeof p !== 'object') return;
@@ -2045,23 +2436,28 @@ button:disabled { opacity: 0.4; cursor: default; }
   }
   function renderMissions() {
     const list = $('ms-list'); list.textContent = ''; let total = 0, group = '';
+    const next = MISSIONS.find(m => (progress.stars[m.id] || 0) < 3);   // the first mission with a star still to win
     for (const m of MISSIONS) {
       const n = progress.stars[m.id] || 0; total += n;
       if (m.group !== group) { group = m.group; const h = document.createElement('h2'); h.textContent = group; list.appendChild(h); }
       const b = document.createElement('button'), ti = document.createElement('span'), st = document.createElement('span'), de = document.createElement('span');
-      b.className = 'mrow'; b.dataset.id = m.id; ti.className = 'mt'; ti.textContent = m.title; st.className = 'ms'; st.textContent = starsText(n); de.className = 'md'; de.textContent = m.brief;
+      b.className = 'mrow' + (m === next ? ' next' : ''); b.dataset.id = m.id; ti.className = 'mt'; ti.textContent = m.title; st.className = 'ms'; st.textContent = starsText(n); de.className = 'md'; de.textContent = m.brief;
+      const tag = m === next ? 'Up next' : m.fresh && !n ? 'New' : '';
+      if (tag) { const t = document.createElement('span'); t.className = 'tag' + (m === next ? ' up' : ''); t.textContent = tag; ti.appendChild(t); }
       b.appendChild(ti); b.appendChild(st); b.appendChild(de); list.appendChild(b);
     }
     $('ms-total').textContent = `${total} of ${MISSIONS.length * 3} stars`; $('s-stars').textContent = `${total} / ${MISSIONS.length * 3}`;
+    $('ms-bar').style.width = (100 * total / (MISSIONS.length * 3)).toFixed(1) + '%';
   }
-  function openCard(id) { $('missions').hidden = id !== 'missions'; $('result').hidden = id !== 'result'; $('veil').hidden = false; overlay = true; }
-  function closeCards() { $('veil').hidden = true; $('missions').hidden = true; $('result').hidden = true; overlay = false; if (!progress.seen) { progress.seen = true; saveProgress(); } }
+  function openCard(id) { for (const c of ['missions', 'result', 'help']) $(c).hidden = id !== c; $('veil').hidden = false; overlay = true; }
+  function closeCards() { $('veil').hidden = true; for (const c of ['missions', 'result', 'help']) $(c).hidden = true; overlay = false; if (!progress.seen) { progress.seen = true; saveProgress(); } }
   function setTool(name) { tool = name; for (const x of $('tools').children) x.setAttribute('aria-pressed', x.dataset.tool === name); }
-  function togglePause() { paused = !paused; const b = $('b-pause'); b.setAttribute('aria-pressed', paused); b.textContent = paused ? 'Resume' : 'Pause'; }
+  function togglePause() { paused = !paused; if (!paused && ms) ms.hold = false; const b = $('b-pause'); b.setAttribute('aria-pressed', paused); b.textContent = paused ? 'Resume' : 'Pause'; }
   function updateGoal() {
     $('goal').hidden = !mission; if (!mission) return;
     $('g-title').textContent = mission.title + '  ' + starsText(ms.got);
-    goalEls.forEach((li, i) => { li.textContent = (i < ms.got ? STAR : NOSTAR) + ' ' + ms.goals[i]; li.className = i < ms.got ? 'got' : ''; });
+    const fresh = performance.now() - (ms.justAt || -1e9) < 1700;
+    goalEls.forEach((li, i) => { li.textContent = (i < ms.got ? STAR : NOSTAR) + ' ' + ms.goals[i]; li.className = i < ms.got ? (fresh && i === ms.got - 1 ? 'got just' : 'got') : ''; });
     $('g-status').textContent = ms.text; $('g-finish').hidden = !(ms.got > 0);
   }
   function startMission(id) {
@@ -2071,16 +2467,19 @@ button:disabled { opacity: 0.4; cursor: default; }
     const v = m.setup(); enter(v);
     if (v.tool) setTool(v.tool);
     if (v.mass !== undefined) { massIx = v.mass; $('mass').value = String(massIx); }
-    if (paused) togglePause();
+    ms.hold = !!m.hold;                                                // probe missions wait for the launch, so a launch window cannot close while the player aims
+    if (paused !== ms.hold) togglePause();
     ms.goals = typeof m.goals === 'function' ? m.goals() : m.goals;
     const ul = $('g-goals'); ul.textContent = ''; goalEls = ms.goals.map(() => { const li = document.createElement('li'); ul.appendChild(li); return li; });
     $('goal').className = 'panel goal' + (W < 520 ? ' min' : '');
     say(m.brief); updateGoal();
   }
-  function quitMission() { mission = null; ms = null; updateGoal(); say(HINTS[tool]); }
+  function releaseHold() { if (ms && ms.hold) { ms.hold = false; if (paused) togglePause(); } }
+  function quitMission() { releaseHold(); mission = null; ms = null; updateGoal(); say(HINTS[tool]); }
   function showResult() {
     $('r-title').textContent = mission.title + (ms.got === 3 ? ': perfect' : ': complete');
-    $('r-stars').textContent = starsText(ms.got);
+    $('r-stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < ms.got ? '' : 'off'}" style="animation-delay:${(0.15 + i * 0.2).toFixed(2)}s">${i < ms.got ? STAR : NOSTAR}</i>`).join('');
+    chime(ms.got);
     const ul = $('r-goals'); ul.textContent = '';
     ms.goals.forEach((g, i) => { const li = document.createElement('li'); li.textContent = (i < ms.got ? STAR : NOSTAR) + ' ' + g; li.className = i < ms.got ? 'got' : ''; ul.appendChild(li); });
     $('r-stats').textContent = ms.text;
@@ -2101,7 +2500,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     ms.text = r.text;
     if (r.got > ms.got) {
       say('Goal reached: ' + ms.goals[r.got - 1]);
-      ms.got = r.got; ping(880, 0.5, 'sine', 0.12); ping(1320, 0.7, 'sine', 0.08);
+      ms.got = r.got; ms.justAt = performance.now(); chime(r.got); cheers.push({ t: 0, n: r.got, text: starsText(r.got) });
       if (ms.got > (progress.stars[mission.id] || 0)) { progress.stars[mission.id] = ms.got; saveProgress(); renderMissions(); }
       updateGoal();
     }
@@ -2124,17 +2523,30 @@ button:disabled { opacity: 0.4; cursor: default; }
     const tag = e.target && e.target.tagName, k = e.key;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (k === 'Escape') { if (overlay) closeCards(); else if (!$('options').hidden) $('b-options').click(); return; }
+    if (k === '?') { if ($('help').hidden) openCard('help'); else closeCards(); return; }
     if (overlay || (k === ' ' && tag === 'BUTTON')) return;
     if (k === ' ') { e.preventDefault(); togglePause(); }
-    else if (k === '+' || k === '=') setZoom(S * 1.3);
-    else if (k === '-' || k === '_') setZoom(S / 1.3);
+    else if (k === '+' || k === '=') zoomBy(1.3);
+    else if (k === '-' || k === '_') zoomBy(1 / 1.3);
     else if (k === 'f' || k === 'F') $('b-fit').click();
     else if (k === 'm' || k === 'M') $('b-missions').click();
-    else if (k.slice(0, 5) === 'Arrow' && probeId) { e.preventDefault(); burn({ ArrowUp: 'pro', ArrowDown: 'retro', ArrowLeft: 'left', ArrowRight: 'right' }[k], e.shiftKey ? 0.05 : 0.01); updateMission(); }
+    else if (k === 'o' || k === 'O') $('b-options').click();
+    else if (k === 's' || k === 'S') setSound(!soundOn);
+    else if (k === ',' || k === '<' || k === '.' || k === '>') stepRate(k === ',' || k === '<' ? -1 : 1);
+    else if (k >= '1' && k <= '4') { setTool(['launch', 'probe', 'dust', 'move'][+k - 1]); say(HINTS[tool]); }
+    else if ((k === 'r' || k === 'R') && !e.repeat) { rewinding = true; rw.setAttribute('aria-pressed', true); }
+    else if ((k === 'Delete' || k === 'Backspace') && followId) { const b = bodies.find(x => x.id === followId); if (b && (!mission || b.user)) remove(b); }
+    else if (k.slice(0, 5) === 'Arrow' && probeId) { e.preventDefault(); userBurn({ ArrowUp: 'pro', ArrowDown: 'retro', ArrowLeft: 'left', ArrowRight: 'right' }[k], e.shiftKey ? 0.05 : 0.01); }
   });
+  window.addEventListener('keyup', e => { if ((e.key === 'r' || e.key === 'R') && rewinding) { rewinding = false; rw.setAttribute('aria-pressed', false); } });
+  function stepRate(dir) {                                             // one notch slower or faster on the speed menu
+    const i = clamp(RATE_KEYS.indexOf($('rate').value) + dir, 0, RATE_KEYS.length - 1), key = RATE_KEYS[i];
+    rate = RATES[key]; $('rate').value = key; say(`Time runs at ${fmtTime(rate)} per second.`);
+  }
 
   window.__sim = { get bodies() { return bodies; }, get dust() { return dust; }, get t() { return t; }, get pred() { return pred; }, get mission() { return mission; }, get ms() { return ms; }, get probeId() { return probeId; },
-    opt, progress, MISSIONS, energy, elements, parentOf, predict, serialize, restore, burn, follow, startMission, departFrom, named, G,
+    get rateNow() { return rateNow; }, get rate() { return rate; }, get paused() { return paused; },
+    opt, progress, MISSIONS, energy, elements, parentOf, refOf, predict, serialize, restore, burn, userBurn, follow, startMission, departFrom, named, G,
     scene(dy, extra) { resetWorld(); mission = null; ms = null; solarSystem(dy, true, extra); enter({ extent: 6, rate: 'd10' }); } };
 
   // keep the running simulation when the page is updated in place
