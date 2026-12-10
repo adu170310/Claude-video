@@ -6,6 +6,8 @@ stars, rule-based collisions, space probes, and 16 missions with three stars eac
 
 It is published as a claude.ai artifact (private to its owner):
 https://claude.ai/artifact/1sr37BD4HfHyL1Fwo1RZVv (slug `07196880-2110-4a92-b36d-924f93c6b40d`).
+This improved version is published separately, also private, at https://claude.ai/artifact/8frEtowJVqYY3HgBdkGPLs
+(slug `3e1c942d-cf76-4dc9-ba84-31a2f12d5a20`, runtime contract 0.2.109, published from `dist/index.html`).
 
 ## Commands
 
@@ -146,7 +148,9 @@ If you republish it as an artifact, the page must keep following the host's rule
 - `window.claude.hot` keeps the running simulation across a republish; leave that start-up code in place.
 
 To republish from a session that has the claude.ai artifact tools: publish `src/slingshot-orbits.html` to the slug
-above, keeping the `db` and `user` capabilities. Tools that need a complete document take `dist/index.html` instead.
+above, keeping the `db` and `user` capabilities. Tools that need a complete document take `dist/index.html` instead
+(the build moves the `<title>`, `claude:search` meta and font link into `<head>`). Keep the `claude:search` meta true
+to the page when missions or features change.
 
 ## Known limits
 
