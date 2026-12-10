@@ -1,0 +1,2 @@
+const H=require('../play'); const {sim,run,els,B,f}=H; const RE=4.2635e-5;
+for(const k of [0.25,0.27,0.29]){ H.start('moonmaker',0.0016); els.mass.fire('change',{target:{value:'2'}}); H.launch(20*RE,0,0,1,k); let hit=''; for(let i=0;i<1500&&!hit;i++){ run(2); if(/escape speed|sideswiped|merged/.test(els.hint.textContent)) hit=els.hint.textContent; } H.rate('d1'); H.play(2000); console.log('moonmaker k=%s: %s\n    -> %s', k, hit.slice(0,90), H.status()); }

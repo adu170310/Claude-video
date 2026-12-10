@@ -1,0 +1,2154 @@
+<title>Slingshot Orbits</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one screen. Instrument strip on top, the sky fills everything else, tools and controls at the bottom. Panels float over the sky. */
+:root {
+  color-scheme: dark;
+  --sky: #0a0c1c;
+  --panel: #12152b;
+  --line: #262a4a;
+  --ink: #e9ebff;
+  --dim: #8b90b8;
+  --sun: #ffc24b;
+  --hot: #ff6b5e;
+  --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+html, body { height: 100%; }
+body {
+  background: var(--sky); color: var(--ink);
+  font-family: var(--mono); font-size: 14px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--panel);
+}
+.top { border-bottom: 1px solid var(--line); justify-content: space-between; }
+.bottom { border-top: 1px solid var(--line); justify-content: flex-start; gap: 8px 14px; }
+#setup { max-width: 270px; }
+h1 { margin: 0; font: 700 1.35rem/1 var(--display); letter-spacing: -0.01em; }
+h1 span { color: var(--sun); }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
+.stats div { display: flex; flex-direction: column; gap: 2px; }
+.stats dt { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.stats dd { margin: 0; font-size: 1.05rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#s-stars { color: var(--sun); }
+.sky { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.panel {
+  position: absolute; padding: 10px 12px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
+  font-size: 0.78rem; line-height: 1.5;
+}
+.panel strong { display: block; font: 700 1.05rem/1.2 var(--display); }
+.panel p { margin: 2px 0 0; color: var(--dim); }
+.panel p b { color: var(--ink); font-weight: 500; }
+.panel h2 { margin: 12px 0 4px; font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.panel h2:first-child { margin-top: 0; }
+.panel ul { list-style: none; margin: 6px 0; padding: 0; }
+.panel li { color: var(--dim); padding: 1px 0; }
+.panel li.got { color: var(--ink); }
+.col {
+  position: absolute; top: 12px; left: max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+  width: min(380px, calc(100% - 150px)); pointer-events: none;
+}
+.col .panel { position: static; max-width: 100%; }
+.goal { pointer-events: auto; border-color: color-mix(in srgb, var(--sun) 45%, var(--line)); }
+.goal strong { cursor: pointer; }
+.goal.min ul, .goal.min .row { display: none; }
+.goal .row { flex-wrap: wrap; margin-bottom: 0; }
+.goal button { padding: 4px 9px; font-size: 0.75rem; }
+.mission { top: 66px; right: max(16px, env(safe-area-inset-right, 0px)); width: 260px; }
+.zoom { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+.zoom button { width: 40px; padding: 7px 0; }
+.options {
+  right: max(16px, env(safe-area-inset-right, 0px)); bottom: 12px; z-index: 3;
+  width: min(330px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow-y: auto;
+  background: var(--panel);
+}
+.check { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.check input { accent-color: var(--sun); width: 16px; height: 16px; margin: 0; }
+.row { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.row select, .row input { flex: 1; min-width: 0; }
+.burns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.burns button { touch-action: none; }
+#sv-list li { display: flex; align-items: center; gap: 6px; }
+#sv-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+#sv-list button { padding: 4px 8px; font-size: 0.75rem; }
+.veil {
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  background: rgba(5, 6, 16, 0.74);
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.card { position: static; width: min(600px, 100%); max-height: 100%; overflow-y: auto; background: var(--panel); padding: 16px 18px; font-size: 0.85rem; }
+.cardhead { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.cardhead strong { font-size: 1.5rem; flex: 1; }
+.cardhead span { color: var(--sun); }
+#ms-list h2:first-child { margin-top: 12px; }
+.mrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; width: 100%; text-align: left; margin: 5px 0; padding: 9px 12px; }
+.mrow .mt { font: 700 1rem var(--display); color: var(--ink); }
+.mrow .ms { color: var(--sun); letter-spacing: 2px; font-size: 1rem; }
+.mrow .md { grid-column: 1 / -1; color: var(--dim); font-weight: 400; font-size: 0.78rem; white-space: normal; }
+.bigstars { font-size: 2.6rem; color: var(--sun) !important; letter-spacing: 8px; margin: 8px 0 !important; line-height: 1; }
+.hint {
+  position: absolute; left: 0; right: 0; bottom: 14px; margin: 0 auto; width: fit-content; max-width: calc(100% - 140px);
+  padding: 8px 14px; border: 1px solid var(--line); border-radius: 18px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--ink);
+  text-align: center; pointer-events: none;
+}
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button, select, input[type=text], textarea {
+  font: 500 0.85rem var(--mono); color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 10px; font-variant-numeric: tabular-nums; max-width: 100%;
+}
+button, select { cursor: pointer; user-select: none; -webkit-user-select: none; }
+input[type=text], textarea { background: var(--sky); font-weight: 400; }
+textarea { width: 100%; box-sizing: border-box; resize: vertical; margin-top: 4px; }
+button:hover, select:hover { border-color: var(--dim); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+button[aria-pressed="true"], button.go { background: var(--sun); border-color: var(--sun); color: #1a1300; }
+button:disabled { opacity: 0.4; cursor: default; }
+#b-rewind { touch-action: none; }
+.clear:hover { border-color: var(--hot); color: var(--hot); }
+@media (max-width: 640px) {
+  .stats .wide { display: none; }
+  .top { padding-block: 8px; }
+  .bottom { gap: 6px; padding-block: 8px; }
+  .bottom > .group { width: 100%; flex-wrap: nowrap; }
+  #tools { flex: none; gap: 4px; }
+  .bottom button, .bottom select { font-size: 0.76rem; padding: 6px 8px; }
+  .bottom select { flex: 1 1 0; min-width: 0; }
+  #setup { max-width: none; }
+  #tools button[data-tool=move] { display: none; }
+  .mission { bottom: 8px; }
+  .mission:not([hidden]) ~ .hint { display: none; }
+  .mission strong { font-size: 0.95rem; }
+  .mission p, .mission .row { font-size: 0.72rem; margin: 1px 0; }
+  .col { width: calc(100% - 96px); }
+  .mission { top: auto; left: max(16px, env(safe-area-inset-left, 0px)); width: auto; padding: 8px 10px; }
+  .burns { grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+  .burns button { padding: 6px 2px; font-size: 0.72rem; }
+  .zoom { bottom: auto; top: 66px; }
+  .hint { max-width: calc(100% - 32px); }
+}
+</style>
+
+<header class="bar top">
+  <h1>Slingshot <span>Orbits</span></h1>
+  <dl class="stats">
+    <div><dt id="l-time">Date</dt><dd id="s-time">–</dd></div>
+    <div><dt>Bodies</dt><dd id="s-bodies">0</dd></div>
+    <div class="wide"><dt>In habitable zone</dt><dd id="s-hab">0</dd></div>
+    <div class="wide"><dt>Energy drift</dt><dd id="s-energy">0</dd></div>
+    <div><dt>Mission stars</dt><dd id="s-stars">0 / 39</dd></div>
+  </dl>
+</header>
+
+<div class="sky">
+  <canvas id="c" aria-label="Star system. Drag to launch a body."></canvas>
+  <div class="col">
+    <div class="panel goal" id="goal" hidden>
+      <strong id="g-title" title="Show or hide the goals"></strong>
+      <ul id="g-goals"></ul>
+      <p id="g-status"></p>
+      <div class="row">
+        <button id="g-finish" class="go" hidden>Finish</button>
+        <button id="g-hint">Hint</button>
+        <button id="g-restart">Restart</button>
+        <button id="g-quit">Quit</button>
+      </div>
+    </div>
+    <div class="panel info" id="info" hidden>
+      <strong id="i-name"></strong>
+      <p id="i-1"></p><p id="i-2"></p><p id="i-3"></p><p id="i-4"></p>
+    </div>
+  </div>
+  <div class="panel mission" id="mission" hidden>
+    <strong id="m-name"></strong>
+    <label class="row" for="m-target">Target <select id="m-target"></select></label>
+    <p id="m-fuel"></p>
+    <p id="m-pred"></p>
+    <div class="burns" id="burns">
+      <button id="bn-pro" data-burn="pro">Speed up</button>
+      <button id="bn-retro" data-burn="retro">Slow down</button>
+      <button id="bn-left" data-burn="left">Turn left</button>
+      <button id="bn-right" data-burn="right">Turn right</button>
+    </div>
+  </div>
+  <div class="zoom">
+    <button id="b-in" aria-label="Zoom in">+</button>
+    <button id="b-out" aria-label="Zoom out">−</button>
+    <button id="b-fit" aria-label="Fit everything in view">Fit</button>
+  </div>
+  <div class="panel options" id="options" hidden>
+    <h2>Physics</h2>
+    <label class="check"><input type="checkbox" id="o-rel" checked> Relativity</label>
+    <label class="row" for="o-tide">Tides
+      <select id="o-tide">
+        <option value="0">Off</option>
+        <option value="1" selected>Real strength</option>
+        <option value="1e6">Sped up a million times</option>
+        <option value="1e9">Sped up a billion times</option>
+      </select>
+    </label>
+    <label class="row" for="o-aging">Star aging
+      <select id="o-aging">
+        <option value="0" selected>Off</option>
+        <option value="1e6">1 million years / s</option>
+        <option value="1e8">100 million years / s</option>
+        <option value="1e9">1 billion years / s</option>
+      </select>
+    </label>
+    <div class="row"><button id="b-nova">Supernova</button><button id="b-clear" class="clear">Clear the sky</button></div>
+    <h2>Show</h2>
+    <label class="check"><input type="checkbox" id="o-orbits" checked> Orbit lines</label>
+    <label class="check"><input type="checkbox" id="o-lagrange"> Lagrange points</label>
+    <label class="check"><input type="checkbox" id="o-soi"> Spheres of influence</label>
+    <label class="check"><input type="checkbox" id="o-sound"> Sound</label>
+    <h2>Saved systems</h2>
+    <p id="sv-status">Loading saved systems…</p>
+    <ul id="sv-list"></ul>
+    <form class="row" id="sv-form">
+      <input type="text" id="sv-name" maxlength="40" placeholder="Name this system" aria-label="Name for this system">
+      <button type="submit" id="sv-save">Save</button>
+    </form>
+    <div class="row">
+      <button id="sv-copy">Copy share code</button>
+      <button id="sv-load">Load code</button>
+    </div>
+    <textarea id="sv-code" rows="2" placeholder="Paste a share code here" aria-label="Share code"></textarea>
+    <p id="sv-note"></p>
+    <h2>Controls</h2>
+    <p>Drag to launch. Tap a body to follow it. Scroll or pinch to zoom; drag with two fingers, or use Move view, to pan.</p>
+    <p>Keys: <b>Space</b> pauses, <b>+</b> and <b>−</b> zoom, <b>F</b> fits everything, the <b>arrow keys</b> fire the active probe's engine, <b>M</b> opens missions.</p>
+  </div>
+  <p class="hint" id="hint">Drag to launch a body, pulling back like a slingshot. Tap any body to follow it.</p>
+</div>
+
+<div class="veil" id="veil" hidden>
+  <div class="panel card" id="missions" hidden>
+    <div class="cardhead"><strong>Missions</strong><span id="ms-total"></span><button id="ms-close">Free play</button></div>
+    <p id="ms-intro">Real gravity, real planets, and thirteen things to try with them. Each mission has three goals, one star apiece. Pick any mission, in any order, or close this and play freely.</p>
+    <div id="ms-list"></div>
+  </div>
+  <div class="panel card" id="result" hidden>
+    <strong id="r-title">Mission complete</strong>
+    <p class="bigstars" id="r-stars"></p>
+    <ul id="r-goals"></ul>
+    <p id="r-stats"></p>
+    <div class="row" style="flex-wrap:wrap;margin-top:12px">
+      <button id="r-next" class="go">Next mission</button>
+      <button id="r-again">Try again</button>
+      <button id="r-keep">Keep playing</button>
+      <button id="r-list">All missions</button>
+    </div>
+  </div>
+</div>
+
+<footer class="bar bottom">
+  <div class="group">
+    <span class="group" id="tools" aria-label="Pointer tool">
+      <button data-tool="launch" aria-pressed="true">Launch</button>
+      <button data-tool="probe" aria-pressed="false">Probe</button>
+      <button data-tool="dust" aria-pressed="false">Particles</button>
+      <button data-tool="move" aria-pressed="false">Move view</button>
+    </span>
+    <select id="mass" aria-label="What to launch"></select>
+  </div>
+  <div class="group">
+    <button id="b-missions" class="go">Missions</button>
+    <select id="setup" aria-label="Load a system">
+      <option value="">Load a system…</option>
+      <option value="inner">Solar System, inner planets</option>
+      <option value="outer">Solar System, outer planets</option>
+      <option value="moon">Earth and Moon</option>
+      <option value="impact">Moon-forming impact</option>
+      <option value="galilean">Jupiter and its moons</option>
+      <option value="saturn">Saturn, its rings and moons</option>
+      <option value="pluto">Pluto and Charon</option>
+      <option value="trojans">Jupiter's Trojan asteroids</option>
+      <option value="trappist">TRAPPIST-1</option>
+      <option value="kepler16">Kepler-16, a planet with two suns</option>
+      <option value="alpha">Alpha Centauri A and B</option>
+      <option value="massive">Massive star, 15 solar masses</option>
+      <option value="neutron">Two neutron stars</option>
+      <option value="sgra">Stars around the galaxy's black hole</option>
+      <option value="eight">Three-body figure-eight</option>
+      <option value="empty">Empty space</option>
+    </select>
+    <select id="rate" aria-label="Simulation speed">
+      <option value="s1">1 second / s</option>
+      <option value="m1">1 minute / s</option>
+      <option value="h">1 hour / s</option>
+      <option value="d1">1 day / s</option>
+      <option value="d10">10 days / s</option>
+      <option value="d30">30 days / s</option>
+      <option value="d100">100 days / s</option>
+      <option value="y1">1 year / s</option>
+      <option value="y10">10 years / s</option>
+      <option value="y100">100 years / s</option>
+    </select>
+  </div>
+  <div class="group">
+    <button id="b-pause" aria-pressed="false">Pause</button>
+    <button id="b-rewind" aria-pressed="false">Hold to rewind</button>
+    <button id="b-options" aria-pressed="false">Options</button>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  /* Units: astronomical units, years, solar masses. In these units G = 4π². */
+  const TAU = Math.PI * 2, G = 4 * Math.PI * Math.PI;
+  const C = 63241.077, C2 = C * C, C5 = C2 * C2 * C;             // speed of light, AU per year
+  const ME = 3.00349e-6, MJ = 9.5458e-4;                          // Earth and Jupiter masses in solar masses
+  const RE = 4.2635e-5, RS = 4.65047e-3;                          // Earth and Sun radii in AU
+  const KMS = 4.74047, AU_KM = 1.495978707e8, DAY = 1 / 365.25, HOUR = DAY / 24, SEC = DAY / 86400;
+  const WATT = 1.4163e30, KG = 1.98892e30;                        // sim power unit in watts; a solar mass in kg
+  const ETA = 0.04;                                               // time step as a fraction of the shortest orbital timescale
+  // Sixth-order composition of leapfrog steps (Yoshida). Keeps false rotation of an orbit far below the relativistic one.
+  const WS = (() => { const a = 0.784513610477560, b = 0.235573213359357, c = -1.17767998417887, d = 1 - 2 * (a + b + c); return [a, b, c, d, c, b, a]; })();
+  const MAX_DUST = 1200, MAX_BODIES = 70, DV0 = 6.5;
+  const RATES = { s1: SEC, m1: 60 * SEC, h: HOUR, d1: DAY, d10: 10 * DAY, d30: 30 * DAY, d100: 100 * DAY, y1: 1, y10: 10, y100: 100 };
+  const MASSES = [
+    { label: 'Comet', name: 'Comet', m: 1e-9 * ME, cls: 'comet' },
+    { label: 'Moon mass', name: 'Moon-mass body', m: 0.0123 * ME },
+    { label: 'Mars mass', name: 'Mars-mass planet', m: 0.1074 * ME },
+    { label: 'Earth mass', name: 'Earth-mass planet', m: ME },
+    { label: 'Super-Earth, 5 Earths', name: 'Super-Earth', m: 5 * ME },
+    { label: 'Neptune mass', name: 'Neptune-mass planet', m: 17.15 * ME },
+    { label: 'Jupiter mass', name: 'Jupiter-mass planet', m: MJ },
+    { label: 'Brown dwarf, 40 Jupiters', name: 'Brown dwarf', m: 40 * MJ },
+    { label: 'Red dwarf, 0.2 Suns', name: 'Red dwarf', m: 0.2 },
+    { label: 'Sun-like star', name: 'Sun-like star', m: 1 },
+    { label: 'Massive star, 15 Suns', name: 'Massive star', m: 15 },
+    { label: 'Neutron star, 1.4 Suns', name: 'Neutron star', m: 1.4, kind: 'ns' },
+    { label: 'Black hole, 10 Suns', name: 'Black hole', m: 10, kind: 'bh' }
+  ];
+  const HINTS = {
+    launch: 'Drag to launch a body, pulling back like a slingshot. Tap any body to follow it.',
+    probe: 'Drag anywhere to aim a probe. It leaves the planet you are following, or Earth, in the direction you fling it.',
+    dust: 'Hold and drag to release massless test particles on circular orbits.',
+    move: 'Drag to move the view. Tap any body to follow it.'
+  };
+  const SAND = ['#e8d9b0', '#cdbb8e', '#f3ead0'], ROCK = ['#9a938a', '#b0a79a', '#857f78'], EMBER = ['#ffb37a', '#ff8a4c', '#ffd27a'];
+  const PHASES = { ms: 'main sequence', rgb: 'red giant', hb: 'burning helium', agb: 'giant, shedding its outer layers', rsg: 'red supergiant', wd: 'white dwarf' };
+  const NEWS = {
+    rgb: n => `${The(n)} has used up the hydrogen in its core and is swelling into a red giant.`,
+    hb: n => `Helium has ignited in the core of ${the(n)}. It shrinks back and settles for a while.`,
+    agb: n => `${The(n)} is swelling again and shedding its outer layers.`,
+    rsg: n => `${The(n)} is swelling into a red supergiant.`,
+    wd: n => `${The(n)} is now a white dwarf about the size of Earth, inside a glowing shell of gas.`
+  };
+
+  let W = 0, H = 0, dpr = 1, S = 200;                              // S: pixels per AU
+  let bodies = [], dust = [], pulses = [], hist = [], shells = [];
+  let t = 0, epoch = null, rate = RATES.d30, rateNow = RATES.d30, limit = 2000;
+  let paused = false, rewinding = false, tool = 'launch', massIx = 3;
+  let tmin2 = Infinity, dustDue = -Infinity, dustH = Infinity, dustBusy = 0, E0 = null;
+  let nextId = 1, frameNo = 0, snapClock = 0, flash = 0, listDirty = true;
+  let followId = 0, probeId = 0, probeCount = 0, pred = null, predAt = -99, ptr = null;
+  const cam = { x: 0, y: 0 };
+  let rateCap = Infinity, mission = null, ms = null, overlay = false, sky = null, flown = [];
+  const opt = { rel: true, tide: 1, aging: 0, orbits: true, lagrange: false, soi: false };
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ---------- formatting ---------- */
+  const prec = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : String(+v.toPrecision(3));
+  const fmtDist = au => au < 0.05 ? Math.round(au * AU_KM).toLocaleString('en-US') + ' km' : prec(au) + ' AU';
+  const fmtTime = yr => {
+    const d = yr / DAY;
+    return d < 1 / 720 ? prec(d * 86400) + ' s' : d < 1 / 12 ? prec(d * 1440) + ' min' : d < 2 ? prec(d * 24) + ' h' : d < 700 ? prec(d) + ' d'
+      : yr < 1e6 ? prec(yr) + ' yr' : yr < 1e9 ? prec(yr / 1e6) + ' million yr' : prec(yr / 1e9) + ' billion yr';
+  };
+  const plural = (v, one) => { const n = prec(v); return n + ' ' + one + (n === '1' ? '' : 'es'); };
+  const fmtMass = m => m >= 0.075 ? prec(m) + ' M☉' : m >= 0.3 * MJ ? plural(m / MJ, 'Jupiter mass') : m >= 1e-4 * ME ? plural(m / ME, 'Earth mass')
+    : m > 1e-20 ? fmtPow(m * KG) + ' kg' : Math.round(m * KG) + ' kg';
+  const fmtCount = v => v >= 1e12 ? prec(v / 1e12) + ' trillion' : v >= 1e9 ? prec(v / 1e9) + ' billion' : v >= 1e6 ? prec(v / 1e6) + ' million' : prec(v);
+  const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  const sup = n => (n < 0 ? '⁻' : '') + String(Math.abs(n)).split('').map(c => SUP[+c]).join('');
+  const fmtSci = v => { if (!(v > 1e-15)) return '0'; const [a, b] = v.toExponential(0).split('e'); return a + '×10' + sup(+b); };
+  const fmtPow = v => { const [a, b] = v.toExponential(1).split('e'); return a + '×10' + sup(+b); };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const B = s => '<b>' + esc(s) + '</b>';
+  const the = n => n === 'Sun' ? 'the Sun' : n, The = n => n === 'Sun' ? 'The Sun' : n;
+
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
+    paintSky();
+  }
+  new ResizeObserver(resize).observe(cv); resize();
+  function setZoom(s) { S = clamp(s, 0.02, 5e9); }
+  function say(s) { $('hint').textContent = s; $('hint').hidden = false; }
+
+  /* ---------- stars: a simplified life story, tuned so a one-solar-mass star matches the Sun ---------- */
+  const TEMPS = [[2400, 255, 130, 60], [3500, 255, 170, 110], [5000, 255, 214, 170], [5800, 255, 241, 224], [7500, 246, 243, 255], [10000, 208, 220, 255], [30000, 165, 190, 255]];
+  function starColor(T) {
+    let i = 1; while (i < TEMPS.length - 1 && T > TEMPS[i][0]) i++;
+    const a = TEMPS[i - 1], b = TEMPS[i], k = clamp((T - a[0]) / (b[0] - a[0]), 0, 1);
+    return `rgb(${[1, 2, 3].map(j => Math.round(a[j] + (b[j] - a[j]) * k)).join(',')})`;
+  }
+  const tMS = m => 1e10 * Math.pow(m, -2.5);                       // years of hydrogen burning
+  const lumMS = m => m < 0.43 ? 0.23 * Math.pow(m, 2.3) : m < 2 ? Math.pow(m, 4) : 1.4 * Math.pow(m, 3.5);
+  const radMS = m => RS * (m < 1 ? Math.pow(m, 0.8) : Math.pow(m, 0.57));
+  const radLT = (L, T) => RS * Math.sqrt(L) * Math.pow(5772 / T, 2);
+  // Brightness, radius and mass of a star that began with mass m0, at age tau (in units of its hydrogen-burning lifetime).
+  function track(m0, tau) {
+    const Lr = lumMS(m0), Rr = radMS(m0), fT = 1 / (1 + 0.4 * (1 - 1 / 0.457));
+    if (tau < 1) { const f = 1 / (1 + 0.4 * (1 - tau / 0.457)); return { L: Lr * f, R: Rr * Math.sqrt(f), m: m0, phase: 'ms' }; }
+    const Lt = Lr * fT, Tt = 5772 * Math.pow(Lt / (Rr * Rr * fT / (RS * RS)), 0.25);
+    if (m0 >= 8) {                                                 // heavy stars: red supergiant, then core collapse
+      const x = Math.min(1, (tau - 1) / 0.1), L = Lt * (1 + x), T = Tt + (3600 - Tt) * Math.sqrt(x);
+      return { L, R: radLT(L, T), m: m0 * (1 - 0.1 * x), phase: tau >= 1.1 ? 'sn' : 'rsg' };
+    }
+    const mwd = Math.min(0.11 * m0 + 0.43, 0.95 * m0), dM = m0 - mwd, fr = clamp(0.7 - 0.5 * (m0 - 1), 0.1, 0.7), mRgb = m0 - dM * fr;
+    const Ltip = 2730 * Math.pow(Math.max(1, m0 / 2), 2.5), Lhb = 45 * m0 * m0, Lagb = 3000 * Math.pow(m0, 1.7);
+    if (tau < 1.22) {                                              // red giant branch
+      const x = (tau - 1) / 0.22, L = Lt * Math.pow(Ltip / Lt, x * x * x), T = Tt + (Math.min(Tt, 2600) - Tt) * Math.sqrt(x);
+      return { L, R: radLT(L, T), m: m0 - dM * fr * Math.pow(x, 8), phase: 'rgb' };
+    }
+    if (tau < 1.233) return { L: Lhb, R: radLT(Lhb, Math.min(Tt, 4750)), m: mRgb, phase: 'hb' };
+    if (tau < 1.236) {                                             // second ascent, losing the envelope
+      const x = (tau - 1.233) / 0.003, L = Lhb * Math.pow(Lagb / Lhb, x), T = Math.min(Tt, 4750 + (2800 - 4750) * Math.sqrt(x));
+      return { L, R: radLT(L, T), m: mRgb - (mRgb - mwd) * x * x, phase: 'agb' };
+    }
+    const tc = Math.max(1e5, (tau - 1.236) * tMS(m0));              // white dwarf, cooling
+    return { L: Math.min(200, 1e-3 * Math.pow(tc / 1e9, -1.4)), R: 0.0125 * RS * Math.cbrt(0.6 / mwd), m: mwd, phase: 'wd' };
+  }
+
+  /* ---------- what a body is, from its mass ---------- */
+  function physical(b, o) {
+    const me = b.m / ME;
+    b.k2 = 0; b.lag = 0;                                            // tidal Love number and time lag
+    if (b.kind === 'probe') { b.R = 1e-10; b.L = 0; }
+    else if (b.kind === 'bh') { b.R = 1.97e-8 * b.m; b.L = 0; }     // Schwarzschild radius
+    else if (b.kind === 'ns') { b.R = 8e-8; b.L = 0; }              // about 12 km
+    else if (b.kind === 'wd' || b.kind === 'star' || b.m >= 0.075) { // hydrogen burning, or what is left after it
+      if (b.kind !== 'wd') b.kind = 'star';
+      b.cls = '';
+      if (!b.m0) { b.m0 = b.m; b.age = 0.457 * tMS(b.m); }
+      b.tms = tMS(b.m0);
+      const k = track(b.m0, b.age / b.tms), wd = k.phase === 'wd';
+      if (o && o.R) b.kR = o.R / k.R;
+      if (o && o.L !== undefined) b.kL = o.L / k.L;
+      b.R = k.R * (wd ? 1 : b.kR); b.L = k.L * (wd ? 1 : b.kL); b.phase = k.phase === 'sn' ? 'rsg' : k.phase;
+      b.k2 = 0.03; b.lag = 0.1 * SEC;
+      b.T = 5772 * Math.pow(b.L / Math.pow(b.R / RS, 2), 0.25); b.color = starColor(b.T);
+    } else if (b.m >= 13 * MJ) { b.kind = 'bd'; b.cls = ''; b.R = 11 * RE; b.L = 0; b.k2 = 0.38; b.lag = 0.03 * SEC; }
+    else {
+      b.kind = 'planet'; b.L = 0;
+      if (b.cls === 'comet') b.R = 3.3e-8;
+      else {
+        b.cls = me < 2.04 ? 'terran' : me < 131.6 ? 'neptunian' : 'jovian';
+        b.R = RE * (b.cls === 'terran' ? Math.pow(me, 0.279) : b.cls === 'neptunian' ? 3.88 * Math.pow(me / 17.1, 0.55) : 11.2 * Math.pow(me / 318, -0.04));
+        if (b.cls === 'terran') { b.k2 = 0.3; b.lag = 638 * SEC; } else { b.k2 = 0.38; b.lag = 0.03 * SEC; }
+      }
+      if (o && o.R) b.R = o.R;
+    }
+    b.I = 0.33 * b.m * b.R * b.R;
+  }
+  function typeName(b) {
+    if (b.kind === 'probe') return 'Space probe';
+    if (b.kind === 'bh') return 'Black hole';
+    if (b.kind === 'ns') return 'Neutron star';
+    if (b.kind === 'wd') return 'White dwarf';
+    if (b.kind === 'bd') return 'Brown dwarf';
+    if (b.kind === 'star') {
+      if (b.phase === 'rsg') return 'Red supergiant';
+      if (b.phase === 'rgb' || b.phase === 'agb') return 'Red giant';
+      if (b.phase === 'hb') return 'Giant star';
+      const T = b.T; return (T > 30000 ? 'O' : T > 10000 ? 'B' : T > 7500 ? 'A' : T > 6000 ? 'F' : T > 5200 ? 'G' : T > 3700 ? 'K' : 'M') + '-type star';
+    }
+    if (b.cls === 'comet') return 'Comet';
+    return b.cls === 'jovian' || b.m > 50 * ME ? 'Gas giant' : b.cls === 'neptunian' ? 'Ice giant' : b.m < 0.05 * ME ? 'Small rocky body' : 'Rocky planet';
+  }
+  function addBody(o) {
+    // every field is created here, in one order, so the inner loops always see objects of the same shape
+    const b = { id: nextId++, name: o.name || 'Body', m: o.m, kind: o.kind || '', cls: o.cls || '', x: o.x, y: o.y, vx: o.vx, vy: o.vy, ax: 0, ay: 0, gx: 0, gy: 0, ux: 0, uy: 0, nx: 0, ny: 0,
+      R: 0, L: 0, T: 0, I: 0, k2: 0, lag: 0, w: 0, tq: 0, heat: 0, hE: 0, hE0: 0, hT0: t, pw: 0, hill: Infinity, pass: 0, flux: 0,
+      m0: o.m0 || 0, age: o.age || 0, tms: 0, kL: 1, kR: 1, phase: '',
+      dv: o.dv || 0, dv0: o.dv0 || 0, t0: o.t0 !== undefined ? o.t0 : t, home: o.home || '', target: 0, tgo: null, minD2: Infinity, minV: 0, minT: 0, done: false, result: '',
+      color: o.color || '#c9c9d6', fixed: o.fixed !== undefined ? !!o.fixed : !!o.color, ring: !!o.ring, label: !!o.label, frag: !!o.frag, molten: !!o.molten,
+      user: !!o.user, lap: 0, pang: NaN, lapPar: 0, lapRef: null, stay: 0, aux: 0,
+      trail: [], tl: 0, spin: Math.random() * TAU, feats: Array.from({ length: 4 }, () => ({ a: Math.random() * TAU, d: 0.15 + Math.random() * 0.6, s: 0.3 + Math.random() * 0.3 })) };
+    physical(b, o);
+    const day = h => TAU / (h * HOUR);                              // spin rate, radians per year
+    b.w = o.w !== undefined ? o.w : o.spin ? day(o.spin) : b.kind === 'planet' ? (b.cls === 'terran' ? day(24) : b.cls === 'comet' ? 0 : day(10)) : b.kind === 'bd' ? day(10) : b.kind === 'star' ? day(600) : 0;
+    bodies.push(b); E0 = null; listDirty = true;
+    return b;
+  }
+  function addDust(x, y, vx, vy, c) {
+    if (dust.length >= MAX_DUST) dust.shift();
+    dust.push({ x, y, vx, vy, c, t, h: 0 }); dustDue = -Infinity;
+  }
+  // Position and velocity on a Kepler orbit, from its elements.
+  function kepler(mu, a, e, wDeg, MDeg, retro) {
+    const w = wDeg * Math.PI / 180; let M = (MDeg * Math.PI / 180) % TAU; if (M < 0) M += TAU;
+    let E = e > 0.8 ? Math.PI : M; for (let i = 0; i < 30; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    const q = Math.sqrt(1 - e * e), r = a * (1 - e * Math.cos(E)), n = Math.sqrt(mu / (a * a * a)), sg = retro ? -1 : 1;
+    const xp = a * (Math.cos(E) - e), yp = a * q * Math.sin(E) * sg, vxp = -a * a * n * Math.sin(E) / r, vyp = a * a * n * q * Math.cos(E) / r * sg;
+    const c = Math.cos(w), s = Math.sin(w);
+    return { x: xp * c - yp * s, y: xp * s + yp * c, vx: vxp * c - vyp * s, vy: vxp * s + vyp * c, n: n * sg };
+  }
+  // Place a body on a Kepler orbit around a parent. For a moon, the parent recoils so the pair's shared centre of mass stays on the parent's own orbit.
+  function orbit(parent, o, a, e, wDeg, MDeg, moon, retro) {
+    const k = kepler(G * (parent.m + o.m), a, e, wDeg, MDeg, retro), f = moon ? o.m / (parent.m + o.m) : 0;
+    const b = addBody({ ...o, x: parent.x + k.x * (1 - f), y: parent.y + k.y * (1 - f), vx: parent.vx + k.vx * (1 - f), vy: parent.vy + k.vy * (1 - f),
+      w: o.w !== undefined ? o.w : (moon || o.locked) && !o.spin ? k.n : undefined });
+    parent.x -= k.x * f; parent.y -= k.y * f; parent.vx -= k.vx * f; parent.vy -= k.vy * f;
+    return b;
+  }
+  function recenter() {                                             // put the centre of mass at rest at the origin
+    let m = 0, x = 0, y = 0, vx = 0, vy = 0;
+    for (const b of bodies) { m += b.m; x += b.x * b.m; y += b.y * b.m; vx += b.vx * b.m; vy += b.vy * b.m; }
+    if (!m) return; x /= m; y /= m; vx /= m; vy /= m;
+    for (const b of bodies.concat(dust)) { b.x -= x; b.y -= y; b.vx -= vx; b.vy -= vy; }
+  }
+
+  /* ---------- gravity: every body pulls on every other, nothing is pinned in place ---------- */
+  // Tide raised on body p by body q. The bulge lags behind, which transfers spin into the orbit (or back) and turns motion into heat.
+  function tide(p, q, dx, dy, d, d2, vx, vy, tk) {
+    const x = p.R / d, x2 = x * x, base = 3 * p.k2 * G * q.m * q.m * x2 * x2 * x / d2;       // 3 k2 G M² R⁵ / r⁷
+    const thd = (dx * vy - dy * vx) / d2, rd = (dx * vx + dy * vy) / d, slip = p.w - thd;
+    const lt = clamp(p.lag * slip, -0.3, 0.3), lr = clamp(p.lag * rd / d, -0.1, 0.1);
+    p.heat += base * d * (3 * lr * rd / d + lt * slip);
+    let Ft = base * lt, Fr = -3 * base * lr;
+    if (tk > 1) {                                                     // time-lapse, capped so an orbit never changes by more than a fraction of a percent per lap
+      const mag = Math.hypot(Ft, Fr), cap = 2e-4 * G * p.m * q.m / d2, s = mag * tk > cap ? cap / mag : tk;
+      Ft *= s; Fr *= s;
+    }
+    const fx = (Fr * dx - Ft * dy) / d, fy = (Fr * dy + Ft * dx) / d;
+    q.ax += fx / q.m; q.ay += fy / q.m; p.ax -= fx / p.m; p.ay -= fy / p.m;
+    p.tq -= Ft * d;                                                   // equal and opposite twist on p's spin
+  }
+  // Relativity for one pair, added to field ax/ay or gx/gy. First the correction that makes orbits slowly rotate; for close pairs, also the energy lost as gravitational waves.
+  function relPair(a, b, dx, dy, d, d2, d3, ms, gm, rs, strong) {
+    const vx = b.vx - a.vx, vy = b.vy - a.vy, v2 = vx * vx + vy * vy, rd = (dx * vx + dy * vy) / d, eta = a.m * b.m / (ms * ms), k = gm / (C2 * d2);
+    let A = k * ((4 + 2 * eta) * gm / d - (1 + 3 * eta) * v2 + 1.5 * eta * rd * rd), Bv = k * (4 - 2 * eta) * rd;
+    if (rs > 1e-6) {
+      const kw = 1.6 * gm * gm * eta / (C5 * d3);
+      A += kw * rd * (18 * v2 + gm / d / 1.5 - 25 * rd * rd); Bv -= kw * (6 * v2 - 2 * gm / d - 15 * rd * rd);
+    }
+    const rx = A * dx / d + Bv * vx, ry = A * dy / d + Bv * vy, fb = a.m / ms, fa = b.m / ms;
+    if (strong) { b.gx += rx * fb; b.gy += ry * fb; a.gx -= rx * fa; a.gy -= ry * fa; }
+    else { b.ax += rx * fb; b.ay += ry * fb; a.ax -= rx * fa; a.ay -= ry * fa; }
+  }
+  let strong = [];                                                  // pairs close or heavy enough that relativity needs careful handling
+  function forces(ev) {
+    const n = bodies.length, rel = opt.rel, tk = opt.tide; let t2 = Infinity;
+    strong.length = 0;
+    for (let i = 0; i < n; i++) { const b = bodies[i]; b.ax = 0; b.ay = 0; b.gx = 0; b.gy = 0; b.tq = 0; b.heat = 0; }
+    for (let i = 0; i < n; i++) {
+      const a = bodies[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = bodies[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2), d3 = d2 * d || 1e-300, inv = G / d3, ms = a.m + b.m;
+        if (!(d2 > 0)) { ev.push(a.m >= b.m ? [a, b, 'hit'] : [b, a, 'hit']); continue; }   // two bodies in exactly the same place
+        a.ax += dx * b.m * inv; a.ay += dy * b.m * inv;
+        b.ax -= dx * a.m * inv; b.ay -= dy * a.m * inv;
+        const q = d3 / (G * ms); if (q < t2) t2 = q;
+        const big = a.m >= b.m ? a : b, small = big === a ? b : a;
+        if (d < a.R + b.R) { if (small.pass !== big.id) ev.push([big, small, 'hit']); continue; }
+        if (small.pass === big.id) small.pass = 0;
+        // Roche limit: inside it, the big body's tides beat the small one's own gravity
+        if (small.kind === 'planet' && small.cls !== 'comet' && big.m > 10 * small.m && d < 2000 * small.R && d < 2.44 * small.R * Math.cbrt(big.m / small.m)) ev.push([big, small, 'shred']);
+        if (rel) {
+          const gm = G * ms, rs = gm / (C2 * d);
+          if (rs > 1e-7) { strong.push(a, b); relPair(a, b, dx, dy, d, d2, d3, ms, gm, rs, true); }
+          else if (rs > 1e-11) relPair(a, b, dx, dy, d, d2, d3, ms, gm, rs, false);
+        }
+        if (tk) {
+          const vx = b.vx - a.vx, vy = b.vy - a.vy;
+          if (a.k2 && a.R > 2e-6 * d) tide(a, b, dx, dy, d, d2, vx, vy, tk);
+          if (b.k2 && b.R > 2e-6 * d) tide(b, a, -dx, -dy, d, d2, -vx, -vy, tk);
+        }
+      }
+    }
+    return t2;
+  }
+  function leap(h, ev) {                                              // drift, kick, drift
+    const hh = h * 0.5, n = bodies.length;
+    for (let i = 0; i < n; i++) { const b = bodies[i]; b.x += b.vx * hh; b.y += b.vy * hh; }
+    tmin2 = forces(ev);
+    if (strong.length) {
+      // Strong relativity depends on speed, so the kick is solved against the average of the speeds before and after it. Anything cruder slowly pumps energy into the orbit.
+      for (let i = 0; i < n; i++) { const b = bodies[i]; b.ux = b.vx; b.uy = b.vy; b.nx = b.vx + (b.ax + b.gx) * h; b.ny = b.vy + (b.ay + b.gy) * h; }
+      for (let k = 0; k < 3; k++) {
+        for (let i = 0; i < n; i++) { const b = bodies[i]; b.vx = 0.5 * (b.ux + b.nx); b.vy = 0.5 * (b.uy + b.ny); b.gx = 0; b.gy = 0; }
+        for (let i = 0; i < strong.length; i += 2) {
+          const a = strong[i], b = strong[i + 1], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2), ms = a.m + b.m, gm = G * ms;
+          relPair(a, b, dx, dy, d, d2, d2 * d, ms, gm, gm / (C2 * d), true);
+        }
+        for (let i = 0; i < n; i++) { const b = bodies[i]; b.nx = b.ux + (b.ax + b.gx) * h; b.ny = b.uy + (b.ay + b.gy) * h; }
+      }
+      for (let i = 0; i < n; i++) { const b = bodies[i]; b.vx = b.nx; b.vy = b.ny; }
+    } else for (let i = 0; i < n; i++) { const b = bodies[i]; b.vx += b.ax * h; b.vy += b.ay * h; }
+    for (let i = 0; i < n; i++) { const b = bodies[i]; if (b.tq) b.w += b.tq / b.I * h; if (b.heat) b.hE += b.heat * h; b.x += b.vx * hh; b.y += b.vy * hh; }
+  }
+  function step(h) {
+    const ev = []; let done = 0;
+    for (let i = 0; i < 7; i++) { leap(WS[i] * h, ev); done += WS[i] * h; if (ev.length) break; }
+    t += done;
+    stepDust(false);
+    const o = origin(), S2 = S * S;
+    for (const b of bodies) {
+      const rx = b.x - o.x, ry = b.y - o.y, tr = b.trail, n = tr.length;
+      if (!n || ((rx - tr[n - 2]) ** 2 + (ry - tr[n - 1]) ** 2) * S2 > 6) { tr.push(rx, ry); if (n >= 1600) tr.splice(0, 2); }
+      if (b.lapRef) { const a = Math.atan2(b.y - b.lapRef.y, b.x - b.lapRef.x); if (b.pang === b.pang) { let d = a - b.pang; if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU; b.lap += d; } b.pang = a; }
+      if (b.tgo) { const g = b.tgo, ex = b.x - g.x, ey = b.y - g.y, d2 = ex * ex + ey * ey; if (d2 < b.minD2) { b.minD2 = d2; b.minV = Math.hypot(b.vx - g.vx, b.vy - g.vy); b.minT = t; } }
+    }
+    if (ev.length) { resolve(ev); refresh(); }
+    return done;
+  }
+  // Test particles feel every body but pull on nothing. Each keeps its own clock and steps only as often as its surroundings need.
+  function stepDust(sync) {
+    if (!dust.length) { dustH = Infinity; dustBusy = 0; return; }
+    if (!sync && t < dustDue) { dustBusy *= 0.9; return; }
+    let due = Infinity, minH = Infinity, lost = false, busy = 0; const L2 = limit * limit, n = bodies.length;
+    for (const p of dust) {
+      const gap = t - p.t;
+      if (sync ? gap > 0 : gap >= p.h) {
+        const ns = Math.min(16, Math.max(1, Math.ceil(gap / p.h))), hs = gap / ns; let dead = false, tm = Infinity;
+        for (let k = 0; k < ns && !dead; k++) {
+          const back = gap - (k + 0.5) * hs, hb = 0.5 * back * back;      // look each body up where it was at this sub-step's midpoint
+          p.x += p.vx * hs * 0.5; p.y += p.vy * hs * 0.5;
+          let ax = 0, ay = 0; tm = Infinity;
+          for (let i = 0; i < n; i++) {
+            const b = bodies[i], dx = b.x - b.vx * back + b.ax * hb - p.x, dy = b.y - b.vy * back + b.ay * hb - p.y, d2 = dx * dx + dy * dy;
+            if (d2 < b.R * b.R) { dead = true; break; }
+            const d3 = d2 * Math.sqrt(d2), q = d3 / (G * b.m); if (q < tm) tm = q;
+            const inv = G * b.m / d3; ax += dx * inv; ay += dy * inv;
+          }
+          p.vx += ax * hs; p.vy += ay * hs; p.x += p.vx * hs * 0.5; p.y += p.vy * hs * 0.5;
+        }
+        busy++;
+        if (!dead && p.x * p.x + p.y * p.y > L2) dead = true;
+        if (dead) { p.dead = true; lost = true; continue; }
+        p.t = t; p.h = 0.05 * Math.sqrt(tm);
+      }
+      if (p.h > 0 && p.h < minH) minH = p.h;
+      if (p.t + p.h < due) due = p.t + p.h;
+    }
+    dustDue = due; dustH = minH; if (!sync) dustBusy = dustBusy * 0.9 + busy * 0.1;   // running average of particles moved per step
+    if (lost) dust = dust.filter(p => !p.dead);
+  }
+  function refresh() {
+    for (let k = 0; k < 4; k++) { const ev = []; tmin2 = forces(ev); if (!ev.length) break; resolve(ev); }
+  }
+  // Advance the clock by the requested amount, in steps no longer than the tightest orbit allows. If that needs more work than a frame can hold, time runs slower rather than less accurately.
+  function advance(real) {
+    refresh();
+    const want = Math.min(rate, rateCap) * real, n = bodies.length;
+    const cost = n * n * (3.5 + (opt.rel ? 1 : 0) + (opt.tide ? 2.5 : 0)) + dustBusy * n * 1.2 + 1;
+    const maxSteps = clamp(Math.floor(160000 / cost), 2, 1200);
+    let done = 0, steps = 0;
+    while (done < want && steps < maxSteps) {
+      let h = Math.min(ETA * Math.sqrt(tmin2), 12 * dustH, want - done);
+      if (!(h > 0)) h = want - done;
+      done += step(h); steps++;
+    }
+    stepDust(true);
+    for (const b of bodies) if (b.x * b.x + b.y * b.y > limit * limit) { b.dead = true; if (b.id === followId) follow(0, b); }
+    if (bodies.some(b => b.dead)) { bodies = bodies.filter(b => !b.dead); E0 = null; listDirty = true; }
+    return done;
+  }
+  function energy() {
+    let e = 0;
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i]; e += 0.5 * a.m * (a.vx * a.vx + a.vy * a.vy);
+      for (let j = i + 1; j < bodies.length; j++) { const b = bodies[j]; e -= G * a.m * b.m / Math.hypot(a.x - b.x, a.y - b.y); }
+    }
+    return e;
+  }
+
+  /* ---------- orbits ---------- */
+  // The hierarchy: each body's sphere of gravitational dominance (Hill sphere), measured against the body it orbits. Rebuilt only when something has moved.
+  let hierOf = null, hierT = NaN, hierN = -1, hierList = [];
+  function hier() {
+    if (hierOf === bodies && hierT === t && hierN === bodies.length) return hierList;
+    const list = bodies.slice().sort((a, b) => b.m - a.m);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]; let par = i ? list[0] : null, bh = Infinity;
+      for (let j = 1; j < i; j++) { const c = list[j]; if (c.m > b.m && c.hill < bh && Math.hypot(c.x - b.x, c.y - b.y) < c.hill) { par = c; bh = c.hill; } }
+      b.hill = par ? Math.hypot(b.x - par.x, b.y - par.y) * Math.cbrt(b.m / (3 * par.m)) : Infinity;
+    }
+    hierOf = bodies; hierT = t; hierN = bodies.length; hierList = list;
+    return list;
+  }
+  // Which body a point "belongs" to: the smallest one whose Hill sphere contains it.
+  function parentOf(x, y, self) {
+    const list = hier(); let prim = list[0];
+    if (prim === self) prim = list[1];
+    if (!prim) return null;
+    let best = prim, bh = Infinity;
+    for (const b of list) {
+      if (b === self || b === prim || (self && b.m <= self.m)) continue;
+      if (b.hill < bh && Math.hypot(b.x - x, b.y - y) < b.hill) { best = b; bh = b.hill; }
+    }
+    return best;
+  }
+  function elements(rx, ry, vx, vy, mu) {
+    const r = Math.hypot(rx, ry), h = rx * vy - ry * vx, a = 1 / (2 / r - (vx * vx + vy * vy) / mu);
+    const ex = vy * h / mu - rx / r, ey = -vx * h / mu - ry / r, e = Math.hypot(ex, ey);
+    return { a, e, h, w: Math.atan2(ey, ex), p: h * h / mu, peri: h * h / mu / (1 + e), period: a > 0 ? TAU * Math.sqrt(a * a * a / mu) : Infinity };
+  }
+  function lightAt(x, y) {                                            // starlight arriving at a point, in units of sunlight at Earth
+    let f = 0, best = 0, lx = 0, ly = 0;
+    for (const s of bodies) if (s.L > 0) {
+      const dx = s.x - x, dy = s.y - y, d2 = dx * dx + dy * dy; if (!d2) continue;
+      const c = s.L / d2; f += c; if (c > best) { best = c; const d = Math.sqrt(d2); lx = dx / d; ly = dy / d; }
+    }
+    return { f, lx, ly };
+  }
+  const habitable = b => b.kind === 'planet' && b.cls === 'terran' && !b.molten && b.m >= 0.1 * ME && b.flux >= 0.53 && b.flux <= 1.1;
+  function look(b) {
+    if (b.molten) return '#ff8a4c';
+    if (b.cls === 'jovian') return '#d8b48c';
+    if (b.cls === 'neptunian') return '#8fc7e8';
+    if (b.kind === 'bd') return '#a8553a';
+    if (b.cls === 'comet') return '#d8f3ff';
+    return b.flux > 150 ? '#e2542b' : b.flux > 1.1 ? '#c9a27a' : b.flux >= 0.53 && b.m >= 0.1 * ME ? '#3f7fd9' : '#dfe9f5';
+  }
+
+  /* ---------- collisions: the outcome depends on speed, angle and the two masses ---------- */
+  function scatter(x, y, vx, vy, n, sp, r, col) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = r * (0.3 + Math.random()), v = sp * (0.2 + 0.8 * Math.random());
+      addDust(x + Math.cos(a) * d, y + Math.sin(a) * d, vx + Math.cos(a) * v, vy + Math.sin(a) * v, col[i % col.length]);
+    }
+  }
+  function shred(big, small) {
+    const ve = Math.sqrt(2 * G * small.m / small.R);                  // fragments leave at about the planet's own escape speed
+    scatter(small.x, small.y, small.vx, small.vy, small.frag ? 10 : 48, ve * 0.7, small.R, [small.color, small.color, '#ffb37a']);
+    if (!small.frag) say(`${The(small.name)} crossed the Roche limit of ${the(big.name)} and was pulled apart.`);
+    ping(90, 0.5, 'sawtooth', 0.12);
+    small.dead = true;
+    if (small.id === followId) follow(0, small);
+  }
+  function absorb(big, small) {                                       // the two become one, keeping their momentum and their spin
+    const m = big.m + small.m, dx = small.x - big.x, dy = small.y - big.y, vx = small.vx - big.vx, vy = small.vy - big.vy;
+    const L = big.I * big.w + small.I * small.w + big.m * small.m / m * (dx * vy - dy * vx);
+    big.x = (big.x * big.m + small.x * small.m) / m; big.y = (big.y * big.m + small.y * small.m) / m;
+    big.vx = (big.vx * big.m + small.vx * small.m) / m; big.vy = (big.vy * big.m + small.vy * small.m) / m;
+    if (big.m0) big.m0 += small.m;
+    if (big.user && !small.user && small.label) { big.name = small.name; big.label = true; big.user = false; }   // the named world keeps its identity
+    big.m = m; physical(big);
+    if (big.I > 0 && big.kind !== 'bh' && big.kind !== 'ns') { const wmax = 0.8 * Math.sqrt(G * m / Math.pow(big.R, 3)); big.w = clamp(L / big.I, -wmax, wmax); }
+    pulses.push({ b: big, life: 0.7 });
+    small.dead = true;
+    if (small.id === followId) follow(big.id, small);
+  }
+  function impact(big, small) {
+    const dx = small.x - big.x, dy = small.y - big.y, d = Math.hypot(dx, dy) || 1e-12;
+    const vx = small.vx - big.vx, vy = small.vy - big.vy, v = Math.hypot(vx, vy);
+    const M = big.m + small.m, vesc = Math.sqrt(2 * G * M / (big.R + small.R)), kms = prec(v * KMS);
+    const rock = b => b.kind === 'planet' && b.cls !== 'comet', dense = b => b.kind === 'ns' || b.kind === 'bh';
+    ping(160, 0.25, 'sine', 0.14);
+    if (small.kind === 'probe') {
+      if (small.target === big.id && !small.done) { small.done = true; small.minD2 = 0; small.minV = v; small.minT = t; small.result = `${small.name} struck ${the(big.name)} at ${kms} km/s, ${fmtTime(t - small.t0)} after launch.`; }
+      if (small.user) flown.push(small);
+      say(small.result && small.target === big.id ? small.result : `${small.name} crashed into ${the(big.name)} at ${kms} km/s.`); small.dead = true; if (small.id === followId) follow(big.id, small); return;
+    }
+    if (dense(big) && (dense(small) || small.kind === 'wd')) {       // two dead stars merge in a burst of light and gravitational waves
+      const what = big.kind === 'ns' && small.kind === 'ns' ? 'The two neutron stars' : `${big.name} and ${small.name}`;
+      absorb(big, small); big.m *= 0.96;
+      if (big.kind === 'ns' && big.m > 2.3) { big.kind = 'bh'; big.name = 'Black hole'; }
+      physical(big); flash = 0.8; shells.push({ s: big, t0: t, v: 0.3 * C, c: '#b78cff', w: 4 });
+      say(`${what} merged into a ${big.kind === 'bh' ? 'black hole' : 'heavier neutron star'}. About 4% of their mass left as gravitational waves and debris.`);
+      ping(45, 1.2, 'sawtooth', 0.3);
+      return;
+    }
+    if (!rock(big) || !rock(small) || small.m < 1e-4 * big.m) {       // swallowed whole
+      const mt = 0.5 * small.m * KG * Math.pow(v * KMS * 1000, 2) / 4.184e15, sn = small.name, tiny = rock(big) && small.m < 1e-4 * big.m;
+      absorb(big, small);
+      if (tiny) say(`${The(sn)} struck ${the(big.name)} at ${kms} km/s, releasing about ${fmtCount(mt)} megatons.`);
+      else if (!small.frag || !rock(big)) say(big.kind === 'star' || big.kind === 'wd' || dense(big) ? `${The(big.name)} swallowed ${the(sn)}.` : `${The(sn)} merged with ${the(big.name)}.`);
+      return;
+    }
+    const cross = dx * vy - dy * vx, sinT = v > 0 ? Math.abs(cross) / (d * v) : 0, dir = cross >= 0 ? 1 : -1;
+    if (M < 0.02 * ME && v < 2 * vesc) {                              // slow rubble simply sticks together
+      absorb(big, small);
+      if (big.frag) { big.name = big.m >= 0.004 * ME ? 'New moon' : 'Moonlet'; big.label = big.m >= 0.001 * ME; listDirty = true; }
+      return;
+    }
+    const cx = (big.x * big.m + small.x * small.m) / M, cy = (big.y * big.m + small.y * small.m) / M, cvx = (big.vx * big.m + small.vx * small.m) / M, cvy = (big.vy * big.m + small.vy * small.m) / M;
+    const hx = big.x + dx * big.R / (big.R + small.R), hy = big.y + dy * big.R / (big.R + small.R);
+    if (sinT > 0.7 && v > 1.1 * vesc) {                               // hit and run: a glancing blow, both bodies carry on
+      scatter(hx, hy, cvx, cvy, 24, vesc * 0.6, small.R, EMBER);
+      small.m *= 0.88; physical(small);
+      small.vx -= vx * 0.1 * big.m / M; small.vy -= vy * 0.1 * big.m / M; big.vx += vx * 0.1 * small.m / M; big.vy += vy * 0.1 * small.m / M;
+      small.pass = big.id; small.molten = true; small.fixed = false;
+      say(`${small.name} sideswiped ${big.name} at ${kms} km/s and carried on, lighter by an eighth.`);
+      return;
+    }
+    // Energy of the impact against the energy needed to disperse half the combined mass (Leinhardt and Stewart's scaling)
+    const g = small.m / big.m, mu = big.m * small.m / M, Q = 0.5 * mu * v * v / M, Rc = Math.cbrt(Math.pow(big.R, 3) + Math.pow(small.R, 3));
+    const Qs = 1.14 * G * M / Rc * Math.pow((1 + g) * (1 + g) / (4 * g), 0.85);
+    const Ls = big.I * big.w + small.I * small.w + mu * cross, bn = big.name, sn = small.name, room = MAX_BODIES - bodies.length;
+    const times = (v / vesc).toFixed(1), deg = Math.round(Math.asin(Math.min(1, sinT)) * 180 / Math.PI);
+    if (Q < 1.8 * Qs) {                                               // merger, with some of the mass thrown off
+      const Md = M * 0.5 * Q / Qs, Mdisk = Md * clamp(1.5 * sinT - 0.2, 0, 0.85);
+      const nf = Mdisk * 0.7 > 3e-4 * ME ? Math.min(14, room) : 0, mf = nf ? Mdisk * 0.7 / nf : 0;
+      small.dead = true; if (small.id === followId) follow(big.id, small);
+      if (big.user && !small.user && small.label) { big.name = small.name; big.label = true; big.user = false; }
+      big.x = cx; big.y = cy; big.vx = cvx; big.vy = cvy;
+      big.m = M - Md + (Mdisk - nf * mf); physical(big);
+      if (g > 0.01) { big.molten = true; big.fixed = false; }
+      let Ld = 0;
+      if (nf) {                                                       // debris left circling: clumps beyond the Roche limit, a ring inside it
+        const tmp = { m: mf, kind: 'planet' }; physical(tmp);
+        const roche = 2.44 * tmp.R * Math.cbrt(big.m / mf);
+        for (let i = 0; i < nf; i++) {
+          const r = roche * (1.1 + 0.6 * Math.random()), a = Math.random() * TAU, vc = Math.sqrt(G * big.m / r) * (0.98 + 0.04 * Math.random());
+          addBody({ name: 'Fragment', m: mf, frag: true, molten: true, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: cvx - dir * Math.sin(a) * vc, vy: cvy + dir * Math.cos(a) * vc, w: dir * vc / r });
+          Ld += mf * r * vc * dir;
+        }
+        for (let i = 0; i < 70; i++) {
+          const r = big.R * 1.25 + (roche * 0.95 - big.R * 1.25) * Math.random(), a = Math.random() * TAU, vc = Math.sqrt(G * big.m / r);
+          addDust(cx + Math.cos(a) * r, cy + Math.sin(a) * r, cvx - dir * Math.sin(a) * vc, cvy + dir * Math.cos(a) * vc, EMBER[i % 3]);
+        }
+      }
+      scatter(hx, hy, cvx, cvy, 30, Math.sqrt(2 * G * big.m / big.R) * 1.4, big.R * 0.4, EMBER);
+      const wmax = 0.8 * Math.sqrt(G * big.m / Math.pow(big.R, 3)); big.w = clamp((Ls - Ld) / big.I, -wmax, wmax);
+      pulses.push({ b: big, life: 0.7 });
+      say(`${sn} hit ${bn} at ${kms} km/s, ${times} times their escape speed, ${deg}° off head-on. ` + (nf ? `${prec(Mdisk * 0.7 / (0.0123 * ME))} Moon masses of debris are now in orbit.` : `${prec(100 * Md / M)}% of their mass was thrown off.`));
+    } else {                                                          // too fast: both are destroyed
+      const Mlr = M * 0.1 * Math.pow(Q / (1.8 * Qs), -1.5), u = Math.sqrt(mu / M) * v, nf = Math.min(9, Math.max(0, room - 1));
+      big.dead = small.dead = true;
+      const rem = Mlr > 1e-4 * ME && room > 0 ? addBody({ name: 'Remnant of ' + bn, m: Mlr, label: true, molten: true, x: cx, y: cy, vx: cvx, vy: cvy }) : null;
+      for (let i = 0; i < nf; i++) {
+        const a = Math.random() * TAU, r = Rc * (1.5 + 1.5 * Math.random()), sp = u * (0.25 + 0.6 * Math.random());
+        addBody({ name: 'Fragment', m: (M - Mlr) * 0.6 / nf, frag: true, molten: true, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: cvx + Math.cos(a) * sp, vy: cvy + Math.sin(a) * sp });
+      }
+      scatter(cx, cy, cvx, cvy, 70, u, Rc, EMBER);
+      if (followId === big.id || followId === small.id) follow(rem ? rem.id : 0, big);
+      flash = Math.max(flash, 0.3);
+      say(`${sn} hit ${bn} at ${kms} km/s, ${times} times their escape speed. Both were destroyed.`);
+    }
+  }
+  function resolve(ev) {
+    for (const [big, small, type] of ev) {
+      if (big.dead || small.dead) continue;
+      if (type === 'shred') shred(big, small); else impact(big, small);
+    }
+    bodies = bodies.filter(b => !b.dead); E0 = null; listDirty = true;
+  }
+
+  /* ---------- stars that age, on their own much faster clock ---------- */
+  // Slow mass loss widens every orbit around the star in proportion while keeping its shape. Applied directly, because the star's clock runs far ahead of the orbits.
+  function widen(s, mOld) {
+    const moves = new Map();
+    const anchor = b => { let a = b, p = parentOf(a.x, a.y, a), n = 0; while (p && p !== s && n++ < 6) { a = p; p = parentOf(a.x, a.y, a); } return p === s ? a : null; };
+    const move = a => {
+      let mv = moves.get(a);
+      if (!mv) { const k = (mOld + a.m) / (s.m + a.m); mv = { x: (a.x - s.x) * (k - 1), y: (a.y - s.y) * (k - 1), vx: (a.vx - s.vx) * (1 / k - 1), vy: (a.vy - s.vy) * (1 / k - 1) }; moves.set(a, mv); }
+      return mv;
+    };
+    const plan = [], k0 = mOld / s.m;
+    for (const b of bodies) if (b !== s) { const a = anchor(b); if (a) plan.push([b, move(a)]); }
+    for (const p of dust) {
+      const par = parentOf(p.x, p.y, null);
+      if (par === s) plan.push([p, { x: (p.x - s.x) * (k0 - 1), y: (p.y - s.y) * (k0 - 1), vx: (p.vx - s.vx) * (1 / k0 - 1), vy: (p.vy - s.vy) * (1 / k0 - 1) }]);
+      else if (par) { const a = anchor(par); if (a) plan.push([p, move(a)]); }
+    }
+    for (const [b, mv] of plan) { b.x += mv.x; b.y += mv.y; b.vx += mv.vx; b.vy += mv.vy; }
+  }
+  function evolve(s) {
+    const k = track(s.m0, s.age / s.tms), was = s.phase, mOld = s.m, Iold = s.I;
+    if (k.phase === 'sn') { nova(s); return; }
+    const wd = k.phase === 'wd';
+    s.phase = k.phase; s.m = k.m; s.R = k.R * (wd ? 1 : s.kR); s.L = k.L * (wd ? 1 : s.kL);
+    if (wd && s.kind !== 'wd') { s.kind = 'wd'; shells.push({ s, t0: t, v: 4.2, c: '#7fe3d0', w: 10 }); listDirty = true; }
+    s.T = 5772 * Math.pow(s.L / Math.pow(s.R / RS, 2), 0.25); s.color = starColor(s.T);
+    s.I = 0.33 * s.m * s.R * s.R; if (s.I > 0) s.w *= Iold / s.I;
+    if (s.m !== mOld) { widen(s, mOld); E0 = null; }
+    if (was !== k.phase && NEWS[k.phase]) say(NEWS[k.phase](s.name));
+  }
+  function ageStars(real) {
+    const stars = bodies.filter(b => b.m0 && (b.kind === 'star' || b.kind === 'wd'));
+    if (!stars.length) return;
+    let d = opt.aging * real;
+    for (const s of stars) if (s.kind === 'star') {                   // never jump over the start of a new stage
+      const tau = s.age / s.tms, nb = (s.m0 >= 8 ? [1, 1.1] : [1, 1.22, 1.233, 1.236]).find(x => x > tau);
+      if (nb) d = Math.min(d, (nb - tau) * s.tms * (1 + 1e-9) + 1);
+    }
+    for (let i = 0; i < 16; i++) {                                    // slow down while a star is changing quickly
+      let ok = true;
+      for (const s of stars) if (s.kind === 'star') {
+        const k = track(s.m0, (s.age + d) / s.tms);
+        if (k.phase === s.phase && (Math.abs(Math.log(k.R * s.kR / s.R)) > 0.02 || Math.abs(k.m / s.m - 1) > 0.002)) { ok = false; break; }
+      }
+      if (ok) break; d *= 0.5;
+    }
+    for (const s of stars) { s.age += d; evolve(s); }
+  }
+  function nova(s) {
+    s = s || bodies.filter(b => b.kind === 'star' && b.m0 >= 8).sort((a, b) => b.m - a.m)[0];
+    if (!s) { say('Only stars that began with 8 solar masses or more explode. Load the massive star, or launch one.'); return; }
+    const mOld = s.m;
+    if (s.m0 < 20) { s.kind = 'ns'; s.m = 1.4; s.name = 'Neutron star'; } else { s.kind = 'bh'; s.m = Math.max(3, s.m0 * 0.25); s.name = 'Black hole'; }
+    s.m0 = 0; s.phase = ''; physical(s); s.color = '#dfe9ff'; s.fixed = true; E0 = null; listDirty = true;
+    flash = 1; shells.push({ s, t0: t, v: 2100, c: '#ffe3a0', w: 6 });
+    say(`The star threw off ${Math.round((1 - s.m / mOld) * 100)}% of its mass. Its planets are moving too fast for what is left to hold them.`);
+    ping(45, 1.6, 'sawtooth', 0.3); ping(30, 2, 'sine', 0.4);
+  }
+
+  /* ---------- space probes ---------- */
+  function homePlanet() {
+    const f = followId && bodies.find(b => b.id === followId);
+    if (f && f.kind === 'planet' && f.cls !== 'comet' && !f.frag) return f;
+    return bodies.find(b => b.name === 'Earth') || bodies.filter(b => b.kind === 'planet' && b.cls === 'terran' && b.m > 0.05 * ME).sort((a, b) => b.m - a.m)[0] || null;
+  }
+  // The probe that would leave if the pointer were released now. The cost is the real engine burn needed from a low parking orbit.
+  function departFrom(home, ux, uy, want) {
+    const vp = Math.sqrt(G * home.m / (1.03 * home.R)), vmax = Math.sqrt(Math.max(0, Math.pow(budget() / KMS + vp, 2) - 2 * vp * vp));
+    const vinf = Math.min(want, vmax), cost = (Math.sqrt(vinf * vinf + 2 * vp * vp) - vp) * KMS;
+    const par = parentOf(home.x, home.y, home), r0 = par && par.m > home.m ? Math.hypot(home.x - par.x, home.y - par.y) * Math.cbrt(home.m / (3 * par.m)) : 200 * home.R;
+    const sp = Math.sqrt(vinf * vinf + 2 * G * home.m / r0);
+    return { home, vinf: vinf * KMS, cost, x: home.x + ux * r0, y: home.y + uy * r0, vx: home.vx + ux * sp, vy: home.vy + uy * sp };
+  }
+  function departure() {
+    const home = homePlanet(); if (!home) return null;
+    const dx = ptr.x0 - ptr.x, dy = -(ptr.y0 - ptr.y), len = Math.hypot(dx, dy) || 1;
+    return departFrom(home, dx / len, dy / len, len / 14 / KMS);
+  }
+  function defaultTarget(home) {
+    const want = mission && mission.target && named(mission.target); if (want) return want.id;
+    const c = bodies.filter(b => b.label && b.kind === 'planet' && b.cls !== 'comet' && b !== home);
+    return (c.find(b => b.name === 'Saturn') || c.sort((a, b) => b.m - a.m)[0] || { id: 0 }).id;
+  }
+  function launchProbe() {
+    const d = departure();
+    if (!d) { say('Probes launch from a planet. Load a system that has one, or follow the planet you want to leave from.'); return; }
+    if (bodies.length >= MAX_BODIES - 4) { say('The sky is full. Clear some bodies first.'); return; }
+    const p = addBody({ name: 'Probe ' + (++probeCount), kind: 'probe', m: 3.63e-28, label: true, color: '#ffffff', x: d.x, y: d.y, vx: d.vx, vy: d.vy, dv: budget() - d.cost, dv0: budget(), home: d.home.name, user: true });
+    p.target = defaultTarget(d.home); probeId = p.id; pred = null;
+    if (mission && mission.cruise && RATES[mission.cruise] > rate) { rate = RATES[mission.cruise]; $('rate').value = mission.cruise; }   // aim slowly, then cruise
+    say(`${p.name} left ${d.home.name} at ${prec(d.vinf)} km/s. Use the burn buttons to adjust its course.`);
+  }
+  function burn(kind, amt) {
+    const p = bodies.find(b => b.id === probeId); if (!p) return;
+    amt = Math.min(amt, p.dv);
+    if (!(amt > 0)) { say(p.name + ' has no fuel left.'); return; }
+    const par = parentOf(p.x, p.y, p), rvx = p.vx - (par ? par.vx : 0), rvy = p.vy - (par ? par.vy : 0), s = Math.hypot(rvx, rvy) || 1, ux = rvx / s, uy = rvy / s, k = amt / KMS;
+    const [ax, ay] = kind === 'pro' ? [ux, uy] : kind === 'retro' ? [-ux, -uy] : kind === 'left' ? [-uy, ux] : [uy, -ux];
+    p.vx += ax * k; p.vy += ay * k; p.dv -= amt; pred = null; E0 = null;
+  }
+  // How close counts as arriving: a mission's own figure, otherwise 100 of the target's radii.
+  const nearOf = g => mission && mission.near && mission.target === g.name ? mission.near(g) : 100 * g.R;
+  function trackProbes() {
+    hier();
+    for (const p of bodies) {
+      if (p.kind !== 'probe') continue;
+      const tg = p.target ? bodies.find(b => b.id === p.target) : null;
+      p.tgo = tg && !p.done ? tg : null;
+      if (!tg) { p.target = 0; continue; }
+      if (p.done || p.minD2 === Infinity) continue;
+      const d = Math.hypot(p.x - tg.x, p.y - tg.y), md = Math.sqrt(p.minD2), near = nearOf(tg);
+      if (md < Math.max(isFinite(tg.hill) ? tg.hill : 0, 3 * near) && d > 1.05 * md) {   // it has passed its closest point and is leaving
+        p.done = true; p.tgo = null;
+        p.result = md < near ? `${p.name} reached ${the(tg.name)}: it passed ${fmtDist(Math.max(0, md - tg.R))} away at ${prec(p.minV * KMS)} km/s, ${fmtTime(p.minT - p.t0)} after launch.`
+          : `${p.name} passed ${the(tg.name)} at ${fmtDist(md)}. A pass within ${fmtDist(near)} counts as arriving.`;
+        say(p.result);
+      }
+    }
+  }
+  // Near its target the active probe gets slow motion, so a flyby that lasts hours is not over in one frame.
+  function flybyCap() {
+    const p = probeId && bodies.find(b => b.id === probeId); if (!p || !p.tgo) return Infinity;
+    const g = p.tgo, d = Math.hypot(p.x - g.x, p.y - g.y), zone = 2 * nearOf(g);
+    if (d > 4 * zone) return Infinity;
+    return Math.max(d, 0.05 * zone) / (Math.hypot(p.vx - g.vx, p.vy - g.vy) || 1) / 1.2;
+  }
+  // Freeze every body onto the two-body orbit it is on right now, so that future positions are cheap to look up.
+  function ephemeris(keep) {
+    const list = bodies.filter(b => b.kind !== 'probe' && (b.m >= 1e-9 || keep.includes(b.id))).sort((a, b) => b.m - a.m), out = [];
+    let M = 0, cx = 0, cy = 0, cvx = 0, cvy = 0;
+    for (const b of list) {
+      const e = { b, m: b.m, R: b.R, x: b.x, y: b.y, x0: b.x, y0: b.y, vx: b.vx, vy: b.vy, par: null, kep: false, abs: false };
+      const p = out.length ? parentOf(b.x, b.y, b) : null, pe = p && out.find(o => o.b === p);
+      if (pe) {
+        e.par = pe; e.abs = pe.abs;
+        const rx = b.x - p.x, ry = b.y - p.y, wx = b.vx - p.vx, wy = b.vy - p.vy, el = elements(rx, ry, wx, wy, G * (b.m + p.m));
+        if (el.a > 0 && el.e < 0.985) {
+          const cw = Math.cos(el.w), sw = Math.sin(el.w), sg = el.h >= 0 ? 1 : -1, q = Math.sqrt(1 - el.e * el.e);
+          const xp = rx * cw + ry * sw, yp = (-rx * sw + ry * cw) * sg, E = Math.atan2(yp / (el.a * q), xp / el.a + el.e);
+          e.kep = true; e.a = el.a; e.e = el.e; e.q = q; e.cw = cw; e.sw = sw; e.sg = sg; e.n = TAU / el.period; e.M0 = E - el.e * Math.sin(E);
+        } else { e.rx = rx; e.ry = ry; e.wx = wx; e.wy = wy; }
+      } else if (out.length) e.abs = true;
+      if (!e.abs) { M += b.m; cx += b.m * b.x; cy += b.m * b.y; cvx += b.m * b.vx; cvy += b.m * b.vy; }
+      out.push(e);
+    }
+    out.M = M || 1; out.cx = cx / out.M; out.cy = cy / out.M; out.cvx = cvx / out.M; out.cvy = cvy / out.M;
+    return out;
+  }
+  function ephAt(eph, tau) {
+    let mx = 0, my = 0;
+    for (const e of eph) {
+      if (e.kep) {
+        let M = (e.M0 + e.n * tau) % TAU; if (M < 0) M += TAU;
+        let E = e.e > 0.8 ? Math.PI : M + e.e * Math.sin(M);
+        for (let i = e.e > 0.8 ? 9 : 4; i > 0; i--) E -= (E - e.e * Math.sin(E) - M) / (1 - e.e * Math.cos(E));
+        const xp = e.a * (Math.cos(E) - e.e), yp = e.a * e.q * Math.sin(E) * e.sg;
+        e.x = e.par.x + xp * e.cw - yp * e.sw; e.y = e.par.y + xp * e.sw + yp * e.cw;
+      } else if (e.par) { e.x = e.par.x + e.rx + e.wx * tau; e.y = e.par.y + e.ry + e.wy * tau; }
+      else if (e.abs) { e.x = e.x0 + e.vx * tau; e.y = e.y0 + e.vy * tau; }
+      else { e.x = 0; e.y = 0; }
+      if (!e.abs) { mx += e.m * e.x; my += e.m * e.y; }
+    }
+    const sx = eph.cx + eph.cvx * tau - mx / eph.M, sy = eph.cy + eph.cvy * tau - my / eph.M;   // the shared centre of mass moves in a straight line
+    for (const e of eph) if (!e.abs) { e.x += sx; e.y += sy; }
+  }
+  // Fly a probe ahead through those frozen orbits. Returns its path, and its closest pass of the target.
+  function predict(x, y, vx, vy, targetId, frameId) {
+    const eph = ephemeris([targetId, frameId]); if (!eph.length) return null;
+    const tg = eph.find(e => e.b.id === targetId) || null, fr = (frameId && eph.find(e => e.b.id === frameId)) || null, prim = eph[0];
+    const r0 = Math.hypot(x - prim.x0, y - prim.y0), P0 = TAU * Math.sqrt(r0 * r0 * r0 / (G * prim.m));
+    const rt = tg ? Math.hypot(tg.x0 - prim.x0, tg.y0 - prim.y0) : 0, Pt = rt ? TAU * Math.sqrt(rt * rt * rt / (G * prim.m)) : 0;
+    const span = clamp(0.6 * Math.max(Pt, 2 * P0), 1e-9, 200);
+    const pts = [], tt = []; let tau = 0, ax = 0, ay = 0, tm = Infinity, hit = null, best = null;
+    const acc = () => {
+      ax = 0; ay = 0; tm = Infinity;
+      for (const e of eph) { const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy; if (d2 < e.R * e.R) hit = e; const d3 = d2 * Math.sqrt(d2), q = d3 / (G * e.m); if (q < tm) tm = q; const k = G * e.m / d3; ax += dx * k; ay += dy * k; }
+    };
+    ephAt(eph, 0); acc();
+    let rx = tg ? x - tg.x : 0, ry = tg ? y - tg.y : 0, tx = tg ? tg.x : 0, ty = tg ? tg.y : 0, fx = fr ? fr.x : 0, fy = fr ? fr.y : 0;
+    pts.push(x - fx, y - fy); tt.push(0);
+    for (let i = 0; i < 1400 && tau < span && !hit; i++) {
+      const h = clamp(0.05 * Math.sqrt(tm), 1e-10, span / 120);
+      vx += ax * h * 0.5; vy += ay * h * 0.5; x += vx * h; y += vy * h; tau += h; ephAt(eph, tau); acc(); vx += ax * h * 0.5; vy += ay * h * 0.5;
+      const nfx = fr ? fr.x : 0, nfy = fr ? fr.y : 0;
+      if (tg) {                                                        // closest point of this short stretch, measured from the moving target
+        const qx = x - tg.x, qy = y - tg.y, ex = qx - rx, ey = qy - ry, l2 = ex * ex + ey * ey, s = l2 ? clamp(-(rx * ex + ry * ey) / l2, 0, 1) : 0, cx = rx + s * ex, cy = ry + s * ey, d = Math.hypot(cx, cy);
+        if (!best || d < best.d) { const gx = tx + s * (tg.x - tx) - (fx + s * (nfx - fx)), gy = ty + s * (tg.y - ty) - (fy + s * (nfy - fy)); best = { d, tau: tau - h * (1 - s), gx, gy, px: gx + cx, py: gy + cy }; }
+        rx = qx; ry = qy; tx = tg.x; ty = tg.y;
+      }
+      fx = nfx; fy = nfy;
+      pts.push(x - fx, y - fy); tt.push(tau);
+    }
+    return { pts, tt, best, span: tau, hit: hit ? hit.b.name : '', tgName: tg ? tg.b.name : '', fr: fr ? frameId : 0, req: frameId || 0 };
+  }
+  function updatePrediction() {
+    const p = probeId && bodies.find(b => b.id === probeId);
+    if (!p) { pred = null; probeId = 0; return; }
+    const fr = followId && followId !== p.id ? followId : 0;
+    if (!pred || pred.req !== fr || (!paused && !rewinding && frameNo - predAt >= 20)) { pred = predict(p.x, p.y, p.vx, p.vy, p.target, fr); predAt = frameNo; }
+  }
+
+  /* ---------- systems ---------- */
+  //            name      Earth masses, Earth radii, a (AU), e, longitude of perihelion, mean longitude at J2000, colour, day length (hours)
+  const SOL = [['Mercury', 0.0553, 0.383, 0.38710, 0.20563, 77.46, 252.25, '#a39a90', 1407.6], ['Venus', 0.815, 0.949, 0.72333, 0.00677, 131.53, 181.98, '#e6c98a', -5832.5],
+    ['Earth', 1, 1, 1.00000, 0.01671, 102.94, 100.46, '#4f8fe6', 23.934], ['Mars', 0.1074, 0.532, 1.52371, 0.09339, 336.06, 355.45, '#c8603c', 24.623],
+    ['Jupiter', 317.83, 11.21, 5.20289, 0.04839, 14.73, 34.40, '#d8b48c', 9.925], ['Saturn', 95.16, 9.45, 9.53668, 0.05386, 92.60, 49.95, '#e3cf9a', 10.656],
+    ['Uranus', 14.54, 4.01, 19.18916, 0.04726, 170.95, 313.24, '#a6e3e6', -17.24], ['Neptune', 17.15, 3.88, 30.06992, 0.00859, 44.96, 304.88, '#4a6fe0', 16.11]];
+  const sun = () => addBody({ name: 'Sun', m: 1, m0: 1, age: 4.57e9, spin: 609, x: 0, y: 0, vx: 0, vy: 0, label: true });
+  // dy is years since 1 January 2000: each body is moved along its own orbit to that date.
+  const turn = (a, dy, M) => 360 * dy / Math.sqrt(a * a * a / M);
+  const planet = (s, p, dy) => orbit(s, { name: p[0], m: p[1] * ME, R: p[2] * RE, color: p[7], spin: p[8], ring: p[0] === 'Saturn', label: true }, p[3], p[4], p[5], p[6] - p[5] + turn(p[3], dy || 0, s.m + p[1] * ME));
+  function solarSystem(dy, lite, extra) {
+    dy = dy || 0;
+    const s = sun(); epoch = Date.UTC(2000, 0, 1, 12) + dy * 365.25 * 864e5;
+    for (const p of SOL) planet(s, p, dy);
+    const earth = named('Earth');
+    orbit(earth, { name: 'Moon', m: 0.0123 * ME, R: 0.2727 * RE, color: '#c9c9c9', label: true }, 0.00257, 0.0549, 0, 120 + turn(0.00257, dy, earth.m + 0.0123 * ME), true);
+    if (!lite) {
+      orbit(s, { name: 'Ceres', m: 1.57e-4 * ME, R: 0.0742 * RE, color: '#a8a39b', spin: 9.07, label: true }, 2.7675, 0.0758, 153.9, 6.4 + turn(2.7675, dy, 1));
+      orbit(s, { name: 'Pluto', m: 0.00218 * ME, R: 0.1865 * RE, color: '#cdb9a0', spin: -153.3, label: true }, 39.482, 0.2488, 224.07, 14.86 + turn(39.482, dy, 1));
+    }
+    if (!lite || extra === 'halley') orbit(s, { name: "Halley's Comet", m: 3.7e-11 * ME, cls: 'comet', label: true }, 17.834, 0.96714, 306.1, 66.4 + turn(17.834, dy, 1), false, true);   // it orbits backwards
+    if (lite) return;
+    for (let i = 0; i < 200; i++) {                                    // main asteroid belt, with the gaps Jupiter keeps clear
+      let a; do a = 2.15 + 1.15 * Math.random(); while (Math.abs(a - 2.5) < 0.03 || Math.abs(a - 2.82) < 0.03 || Math.abs(a - 2.96) < 0.025);
+      const k = kepler(G * s.m, a, 0.15 * Math.random(), 360 * Math.random(), 360 * Math.random());
+      addDust(s.x + k.x, s.y + k.y, s.vx + k.vx, s.vy + k.vy, ROCK[i % 3]);
+    }
+    for (const [name, r, lon, kms] of [['Voyager 1', 76.3, 255, 17.3], ['Voyager 2', 59.0, 289, 15.9]]) {   // approximate, and flattened into the plane
+      const a = lon * Math.PI / 180, v = kms / KMS, d = r + v * dy; if (d < 12) continue;
+      addBody({ name, kind: 'probe', m: 3.63e-28, label: true, color: '#ffffff', x: s.x + d * Math.cos(a), y: s.y + d * Math.sin(a), vx: s.vx + v * Math.cos(a), vy: s.vy + v * Math.sin(a) });
+    }
+  }
+  const SETUPS = {
+    inner() { solarSystem(); return { extent: 3.5, rate: 'd30' }; },
+    outer() { solarSystem(); return { extent: 41, rate: 'y1' }; },
+    moon() { solarSystem(); return { extent: 0.0042, rate: 'd1', follow: 'Earth' }; },
+    impact() {                                                         // a Mars-sized body meets the early Earth at about escape speed, 45° off head-on
+      const s = sun(), e = orbit(s, { name: 'Early Earth', m: 0.93 * ME, spin: 12, label: true }, 1, 0.0167, 102.94, 0);
+      const th = addBody({ name: 'Theia', m: 0.12 * ME, color: '#c98f6b', spin: 15, label: true, x: 0, y: 0, vx: 0, vy: 0 });
+      const mu = G * (e.m + th.m), q = 0.5 * (e.R + th.R), r0 = 25 * RE, cf = 2 * q / r0 - 1, f = -Math.acos(cf), k = Math.sqrt(mu / (2 * q));
+      const vr = k * Math.sin(f), vt = k * (1 + cf), c = Math.cos(f), sn = Math.sin(f);
+      th.x = e.x + r0 * c; th.y = e.y + r0 * sn; th.vx = e.vx + vr * c - vt * sn; th.vy = e.vy + vr * sn + vt * c;
+      return { extent: 0.0013, rate: 'h', follow: 'Early Earth', tip: 'Theia is about 13 hours from hitting the early Earth. Afterwards, speed up to 1 day per second and watch the debris.' };
+    },
+    galilean() {
+      const s = sun(), j = planet(s, SOL[4]);
+      [['Io', 0.015, 0.286, 421700, 0.0041, 106.08], ['Europa', 0.008, 0.245, 671100, 0.0094, 175.73], ['Ganymede', 0.025, 0.413, 1070400, 0.0013, 120.56], ['Callisto', 0.018, 0.378, 1882700, 0.0074, 84.44]]
+        .forEach(m => orbit(j, { name: m[0], m: m[1] * ME, R: m[2] * RE, color: '#d9d2c0', label: true }, m[3] / AU_KM, m[4], 0, m[5], true));
+      return { extent: 0.016, rate: 'd1', follow: 'Jupiter' };
+    },
+    trojans() {                                                        // asteroids that share Jupiter's orbit, 60 degrees ahead of it and 60 degrees behind
+      const s = sun(), j = planet(s, SOL[4]);
+      const rx = j.x - s.x, ry = j.y - s.y, vx = j.vx - s.vx, vy = j.vy - s.vy;
+      for (const side of [1, -1]) for (let i = 0; i < 130; i++) {
+        const a = side * Math.PI / 3 + (Math.random() + Math.random() - 1) * 0.2, k = 1 + (Math.random() - 0.5) * 0.02, c = Math.cos(a), sn = Math.sin(a);
+        addDust(s.x + (rx * c - ry * sn) * k, s.y + (rx * sn + ry * c) * k, s.vx + (vx * c - vy * sn) / Math.sqrt(k), s.vy + (vx * sn + vy * c) / Math.sqrt(k), SAND[i % 3]);
+      }
+      return { extent: 6.2, rate: 'y1' };
+    },
+    trappist() {                                                       // seven Earth-sized planets packed inside a sixteenth of an AU
+      const s = addBody({ name: 'TRAPPIST-1', m: 0.0898, R: 0.1192 * RS, L: 5.53e-4, age: 7.6e9, m0: 0.0898, x: 0, y: 0, vx: 0, vy: 0, label: true });
+      [['b', 1.374, 1.116, 0.01154], ['c', 1.308, 1.097, 0.01580], ['d', 0.388, 0.788, 0.02227], ['e', 0.692, 0.920, 0.02925], ['f', 1.039, 1.045, 0.03849], ['g', 1.321, 1.129, 0.04683], ['h', 0.326, 0.755, 0.06189]]
+        .forEach((p, i) => orbit(s, { name: 'TRAPPIST-1 ' + p[0], m: p[1] * ME, R: p[2] * RE, locked: true, label: true }, p[3], 0.005, 0, i * 137.5));
+      return { extent: 0.07, rate: 'd1' };
+    },
+    alpha() {
+      const a = addBody({ name: 'Alpha Centauri A', m: 1.079, R: 1.2175 * RS, L: 1.519, age: 5.3e9, m0: 1.079, x: 0, y: 0, vx: 0, vy: 0, label: true });
+      orbit(a, { name: 'Alpha Centauri B', m: 0.909, R: 0.8591 * RS, L: 0.5, age: 5.3e9, m0: 0.909, label: true }, 23.33, 0.519, 0, 180);
+      return { extent: 30, rate: 'y10' };
+    },
+    massive() {                                                        // big enough to end as a supernova
+      const s = addBody({ name: 'Massive star', m: 15, x: 0, y: 0, vx: 0, vy: 0, label: true });
+      orbit(s, { name: 'Inner planet', m: 5 * ME, label: true }, 60, 0.02, 0, 40);
+      orbit(s, { name: 'Giant planet', m: MJ, label: true }, 110, 0.03, 0, 200);
+      orbit(s, { name: 'Temperate planet', m: ME, label: true }, 155, 0.02, 0, 300);
+      return { extent: 190, rate: 'y100', tip: 'Open Options and set star aging to 1 million years per second to watch this star run out of fuel and explode.' };
+    },
+    neutron() {
+      const a = addBody({ name: 'Neutron star A', m: 1.4, kind: 'ns', color: '#dfe9ff', x: 0, y: 0, vx: 0, vy: 0, label: true });
+      orbit(a, { name: 'Neutron star B', m: 1.4, kind: 'ns', color: '#dfe9ff', label: true }, 700 / AU_KM, 0, 0, 0, true);
+      return { extent: 6e-6, rate: 'm1', tip: 'Two neutron stars 700 km apart, losing energy as gravitational waves. They merge in about a quarter of an hour of their own time.' };
+    },
+    saturn() {
+      const s = sun(), k = planet(s, SOL[5]);
+      [['Mimas', 6.3e-6, 185539, 0.0196], ['Enceladus', 1.8e-5, 238042, 0.0047], ['Tethys', 1.03e-4, 294672, 0.0001], ['Dione', 1.83e-4, 377415, 0.0022], ['Rhea', 3.86e-4, 527068, 0.001], ['Titan', 0.0225, 1221870, 0.0288], ['Iapetus', 3.02e-4, 3560854, 0.0283]]
+        .forEach((m, i) => orbit(k, { name: m[0], m: m[1] * ME, color: m[0] === 'Titan' ? '#e0a85a' : '#d9d9de', label: true }, m[2] / AU_KM, m[3], 0, i * 97, true));
+      for (let i = 0; i < 420; i++) {                                  // the main rings as real particles, with the Cassini Division left empty
+        let r; do r = 74500 + 62300 * Math.random(); while (r > 117580 && r < 122170);
+        const a = Math.random() * TAU, d = r / AU_KM, v = Math.sqrt(G * k.m / d);
+        addDust(k.x + Math.cos(a) * d, k.y + Math.sin(a) * d, k.vx - Math.sin(a) * v, k.vy + Math.cos(a) * v, SAND[i % 3]);
+      }
+      k.ring = false;
+      return { extent: 0.0095, rate: 'h', follow: 'Saturn', tip: 'Saturn with its seven largest moons. The rings are 420 separate particles, each on its own orbit.' };
+    },
+    pluto() {                                                          // a double world: the pair circle a point in the space between them
+      const s = sun(), p = orbit(s, { name: 'Pluto', m: 0.00218 * ME, R: 0.1865 * RE, color: '#cdb9a0', label: true }, 39.482, 0.2488, 224.07, 14.86);
+      const c = orbit(p, { name: 'Charon', m: 2.66e-4 * ME, R: 0.0951 * RE, color: '#a9a39d', label: true }, 19596 / AU_KM, 0.0002, 0, 0, true);
+      p.w = c.w;                                                       // each keeps one face turned to the other
+      const both = { m: p.m + c.m, x: (p.x * p.m + c.x * c.m) / (p.m + c.m), y: (p.y * p.m + c.y * c.m) / (p.m + c.m), vx: (p.vx * p.m + c.vx * c.m) / (p.m + c.m), vy: (p.vy * p.m + c.vy * c.m) / (p.m + c.m) };
+      [['Styx', 1e-9, 42656], ['Nix', 7e-9, 48694], ['Kerberos', 2e-9, 57783], ['Hydra', 8e-9, 64738]].forEach((m, i) => orbit(both, { name: m[0], m: m[1] * ME, color: '#c9c9c9', label: true }, m[2] / AU_KM, 0.003, 0, i * 80));
+      return { extent: 0.0006, rate: 'd1', follow: 'Pluto', tip: 'Pluto and Charon are so close in mass that both swing around a point between them. Four small moons circle the pair.' };
+    },
+    kepler16() {
+      const a = addBody({ name: 'Kepler-16 A', m: 0.6897, R: 0.6489 * RS, L: 0.148, x: 0, y: 0, vx: 0, vy: 0, label: true });
+      orbit(a, { name: 'Kepler-16 B', m: 0.20255, R: 0.2262 * RS, L: 0.0057, label: true }, 0.22431, 0.15944, 0, 0, true);
+      orbit({ m: 0.89225, x: 0, y: 0, vx: 0, vy: 0 }, { name: 'Kepler-16 b', m: 0.333 * MJ, label: true }, 0.7048, 0.0069, 0, 90);
+      return { extent: 1.0, rate: 'd10', tip: 'A Saturn-sized planet that orbits two stars at once.' };
+    },
+    sgra() {                                                           // the stars whose orbits revealed the black hole at the centre of the Milky Way
+      const h = addBody({ name: 'Sagittarius A*', m: 4.3e6, kind: 'bh', x: 0, y: 0, vx: 0, vy: 0, label: true });
+      [['S2', 14, 1031, 0.8847, 66, 180], ['S38', 10, 1161, 0.8201, 17, 60], ['S55', 8, 884, 0.7209, 332, 250], ['S12', 8, 2450, 0.888, 318, 130]].forEach(m => orbit(h, { name: m[0], m: m[1], label: true }, m[2], m[3], m[4], m[5]));
+      return { extent: 3200, rate: 'y1', tip: 'S2 swings past the black hole at 2.5% of the speed of light every 16 years. Relativity turns its orbit by a fifth of a degree each time.' };
+    },
+    eight() {                                                          // three equal stars chasing each other around one figure-eight path
+      const v = TAU, x = 0.97000436, y = 0.24308753, vx = 0.466203685 * v, vy = 0.43236573 * v;
+      addBody({ name: 'Star A', m: 1, x, y: -y, vx, vy, label: true }); addBody({ name: 'Star B', m: 1, x: -x, y, vx, vy, label: true });
+      addBody({ name: 'Star C', m: 1, x: 0, y: 0, vx: -2 * vx, vy: -2 * vy, label: true });
+      return { extent: 1.7, rate: 'd100' };
+    },
+    empty() { return { extent: 2, rate: 'd30' }; }
+  };
+  function resetWorld() {
+    bodies = []; dust = []; pulses = []; hist = []; shells = []; flown = []; t = 0; epoch = null; followId = 0; probeId = 0; probeCount = 0; pred = null;
+    cam.x = cam.y = 0; E0 = null; tmin2 = Infinity; dustDue = -Infinity; dustH = Infinity; dustBusy = 0; flash = 0; listDirty = true; rateCap = Infinity;
+    $('info').hidden = true; $('mission').hidden = true;
+  }
+  function tint() { for (const b of bodies) { b.flux = lightAt(b.x, b.y).f; if (!b.fixed && b.kind === 'planet' || b.kind === 'bd' && !b.fixed) b.color = look(b); } }
+  function enter(v) {
+    recenter();
+    setZoom(0.46 * Math.min(W || 800, H || 600) / v.extent);
+    limit = Math.max(400, v.extent * 60);
+    rate = rateNow = RATES[v.rate]; $('rate').value = v.rate;
+    tint();
+    if (v.follow) follow(named(v.follow).id);
+  }
+  function load(key) {
+    resetWorld(); mission = null; ms = null;
+    const v = SETUPS[key](); enter(v);
+    say(v.tip || HINTS[tool]); updateGoal();
+  }
+
+  /* ---------- save and share ---------- */
+  const b64 = u8 => { let o = ''; for (let i = 0; i < u8.length; i += 8192) o += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(o); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  function serialize() {
+    const ix = new Map(bodies.map((b, i) => [b.id, i])), nd = Math.min(dust.length, 500), f = new Float32Array(nd * 4), pal = [];
+    let dc = '';
+    for (let i = 0; i < nd; i++) { const p = dust[i]; f.set([p.x, p.y, p.vx, p.vy], i * 4); let k = pal.indexOf(p.c); if (k < 0) k = pal.push(p.c) - 1; dc += String.fromCharCode(48 + Math.min(k, 70)); }
+    const data = { v: 2, t, epoch, S, limit, rate: $('rate').value, cam: [cam.x, cam.y], follow: ix.has(followId) ? ix.get(followId) : -1, probe: ix.has(probeId) ? ix.get(probeId) : -1, probeCount, opt,
+      bodies: bodies.map(b => ({ name: b.name, m: b.m, kind: b.kind, cls: b.cls, x: b.x, y: b.y, vx: b.vx, vy: b.vy, color: b.color, fixed: b.fixed, ring: b.ring, label: b.label, frag: b.frag, molten: b.molten,
+        w: b.w, R: b.R, L: b.L, m0: b.m0, age: b.age, dv: b.dv, dv0: b.dv0, t0: b.t0, home: b.home, tg: ix.has(b.target) ? ix.get(b.target) : -1 })),
+      dust: b64(new Uint8Array(f.buffer)), dc, pal };
+    return 'SO2:' + b64(new TextEncoder().encode(JSON.stringify(data)));
+  }
+  // Saved systems can come from other people, so every field is checked before it is used.
+  function restore(code) {
+    let d;
+    try { if (typeof code !== 'string' || code.slice(0, 4) !== 'SO2:') return false; d = JSON.parse(new TextDecoder().decode(unb64(code.slice(4)))); } catch (e) { return false; }
+    if (!d || !Array.isArray(d.bodies)) return false;
+    const num = (v, def) => typeof v === 'number' && isFinite(v) ? v : def, hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
+    const KINDS = ['planet', 'star', 'wd', 'ns', 'bh', 'bd', 'probe'];
+    resetWorld(); mission = null; ms = null; updateGoal();
+    t = num(d.t, 0); epoch = typeof d.epoch === 'number' && isFinite(d.epoch) ? d.epoch : null; limit = clamp(num(d.limit, 2000), 100, 1e6); probeCount = clamp(num(d.probeCount, 0), 0, 1e6) | 0;
+    const made = [];
+    for (const o of d.bodies.slice(0, MAX_BODIES)) {
+      if (!o || !(num(o.m, -1) > 0) || num(o.x, null) === null || num(o.y, null) === null) { made.push(null); continue; }
+      const kind = KINDS.includes(o.kind) ? o.kind : undefined, star = kind === 'star' || kind === 'wd';
+      made.push(addBody({ name: String(o.name || 'Body').slice(0, 40), m: o.m, kind, cls: o.cls === 'comet' ? 'comet' : undefined, x: o.x, y: o.y, vx: num(o.vx, 0), vy: num(o.vy, 0),
+        color: hex(o.color), fixed: !!o.fixed && !!hex(o.color), ring: !!o.ring, label: !!o.label, frag: !!o.frag, molten: !!o.molten, w: num(o.w, undefined),
+        R: num(o.R, 0) > 0 ? o.R : undefined, L: star && num(o.L, -1) >= 0 ? o.L : undefined, m0: star && num(o.m0, 0) > 0 ? o.m0 : 0, age: star ? Math.max(0, num(o.age, 0)) : 0,
+        dv: Math.max(0, num(o.dv, 0)), dv0: Math.max(0, num(o.dv0, 0)), t0: num(o.t0, t), home: String(o.home || '').slice(0, 40) }));
+    }
+    d.bodies.slice(0, MAX_BODIES).forEach((o, i) => { const b = made[i], g = o && made[o.tg]; if (b && b.kind === 'probe' && g) b.target = g.id; });
+    try {
+      const f = new Float32Array(unb64(String(d.dust || '')).buffer), pal = Array.isArray(d.pal) ? d.pal.map(c => hex(c) || '#cdbb8e') : [], dc = String(d.dc || '');
+      for (let i = 0; i + 3 < f.length && i < MAX_DUST * 4; i += 4) if (isFinite(f[i] + f[i + 1] + f[i + 2] + f[i + 3])) addDust(f[i], f[i + 1], f[i + 2], f[i + 3], pal[dc.charCodeAt(i / 4) - 48] || '#cdbb8e');
+    } catch (e) {}
+    setZoom(num(d.S, 200)); if (Array.isArray(d.cam)) { cam.x = num(d.cam[0], 0); cam.y = num(d.cam[1], 0); }
+    if (RATES[d.rate]) { rate = rateNow = RATES[d.rate]; $('rate').value = d.rate; }
+    if (d.opt && typeof d.opt === 'object') {
+      opt.rel = !!d.opt.rel; opt.tide = [0, 1, 1e6, 1e9].includes(d.opt.tide) ? d.opt.tide : 1; opt.aging = [0, 1e6, 1e8, 1e9].includes(d.opt.aging) ? d.opt.aging : 0;
+      opt.orbits = !!d.opt.orbits; opt.lagrange = !!d.opt.lagrange; opt.soi = !!d.opt.soi; syncOptions();
+    }
+    tint();
+    const f = made[d.follow], cx = cam.x, cy = cam.y; if (f) { followId = f.id; cam.x = cx; cam.y = cy; $('info').hidden = false; }
+    const pr = made[d.probe]; if (pr && pr.kind === 'probe') probeId = pr.id;
+    say(HINTS[tool]);
+    return true;
+  }
+  function syncOptions() {
+    $('o-rel').checked = opt.rel; $('o-tide').value = String(opt.tide === 1e6 ? '1e6' : opt.tide === 1e9 ? '1e9' : opt.tide);
+    $('o-aging').value = opt.aging === 1e6 ? '1e6' : opt.aging === 1e8 ? '1e8' : opt.aging === 1e9 ? '1e9' : '0';
+    $('o-orbits').checked = opt.orbits; $('o-lagrange').checked = opt.lagrange; $('o-soi').checked = opt.soi;
+  }
+  let db = null, saves = [], dbState = 'loading';
+  const note = s => { $('sv-note').textContent = s; };
+  function renderSaves() {
+    const ul = $('sv-list'); ul.textContent = '';
+    $('sv-status').textContent = dbState === 'loading' ? 'Loading saved systems…' : dbState === 'slow' ? "Saved systems can't be reached yet." : dbState === 'error' ? 'Saved systems are unavailable right now.'
+      : !saves.length ? 'Nothing saved yet. Name the system on screen and press Save.' : dbState === 'local' ? 'Saved in this browser only.' : 'Shared with everyone who can open this page.';
+    for (const s of saves) {
+      const li = document.createElement('li'), name = document.createElement('span'), go = document.createElement('button'), del = document.createElement('button');
+      name.textContent = String(s.name || 'Untitled').slice(0, 40);
+      go.textContent = 'Load'; go.dataset.act = 'load'; go.dataset.id = s.id;
+      del.textContent = 'Delete'; del.dataset.act = 'del'; del.dataset.id = s.id; del.className = 'clear';
+      li.appendChild(name); li.appendChild(go); li.appendChild(del); ul.appendChild(li);
+    }
+  }
+  function localSaves() { try { const v = JSON.parse(localStorage.getItem('orbits-saves') || '[]'); saves = Array.isArray(v) ? v.filter(s => s && typeof s.code === 'string') : []; } catch (e) { saves = []; } dbState = 'local'; renderSaves(); }
+  function connectSaves() {
+    const cl = window.claude;
+    if (!cl || !cl.use) { localSaves(); return; }
+    cl.use('db').then(d => {
+      if (!d) { localSaves(); return; }
+      db = d;
+      const timer = setTimeout(() => { if (dbState === 'loading') { dbState = 'slow'; renderSaves(); } }, 10000);
+      db.collection('systems').onSnapshot(snap => {
+        saves = snap.docs.map(s => { const v = s.data() || {}; return { id: s.id, name: v.name, code: v.code, at: v.at }; }).filter(s => typeof s.code === 'string');
+        if (!snap.metadata.fromCache) { clearTimeout(timer); dbState = 'ready'; }
+        renderSaves();
+      }, () => { clearTimeout(timer); dbState = 'error'; renderSaves(); });
+      // each player's mission stars are kept in their own private part of the store
+      Promise.resolve(cl.use('user')).then(u => u ? u.id() : null).then(id => {
+        if (!id) return null;
+        const ref = db.doc('data/users/' + id + '/progress');
+        return ref.get().then(s => {
+          const there = s.exists ? s.data() || {} : {};
+          mergeProgress(there); progRef = ref; renderMissions();
+          const st = there.stars || {};
+          if (MISSIONS.some(m => (progress.stars[m.id] || 0) > (+st[m.id] || 0)) || (progress.seen && !there.seen)) saveProgress();
+        });
+      }).catch(() => {});
+    }).catch(localSaves);
+  }
+
+  /* ---------- rewind ---------- */
+  const snap = () => ({ t, probeCount, ms: ms ? { ...ms } : null, bodies: bodies.map(b => { const c = { ...b }; c.tl = b.trail.length; return c; }), dust: dust.map(d => ({ ...d })) });
+  function stepBack() {
+    if (!hist.length) return;
+    const s = hist.length > 1 ? hist.pop() : hist[0];
+    t = s.t; probeCount = s.probeCount; dust = s.dust.map(d => ({ ...d }));
+    bodies = s.bodies.map(b => { const c = { ...b }; c.tgo = null; c.lapRef = null; c.pang = NaN; if (c.trail.length > c.tl) c.trail.length = c.tl; return c; });
+    if (mission && s.ms) ms = { ...s.ms, got: ms.got, shown: ms.shown };
+    pulses = []; shells = []; flash = 0; E0 = null; pred = null; listDirty = true; dustDue = -Infinity;
+    if (followId && !bodies.some(b => b.id === followId)) { followId = 0; $('info').hidden = true; }
+  }
+
+  /* ---------- camera and readouts ---------- */
+  function origin() { const b = followId && bodies.find(q => q.id === followId); return b || { x: 0, y: 0 }; }
+  function follow(id, from) {
+    if (id === followId) return;
+    const o = from || origin();
+    if (id) { cam.x = 0; cam.y = 0; } else { cam.x += o.x; cam.y += o.y; }   // letting go keeps the view where it is
+    followId = id;
+    for (const b of bodies) b.trail = [];
+    $('info').hidden = !id; updateInfo();
+  }
+  function updateInfo() {
+    const b = followId && bodies.find(q => q.id === followId); if (!b) return;
+    $('i-name').textContent = b.name;
+    let l1 = `${B(typeName(b))} · ${esc(fmtMass(b.m))} · radius ${esc(b.kind === 'probe' ? 'a few metres' : fmtDist(b.R))}`;
+    if (b.kind === 'star' || b.kind === 'wd') l1 += ` · ${prec(b.T)} K · ${prec(b.L)} L☉`;
+    $('i-1').innerHTML = l1;
+    const p = parentOf(b.x, b.y, b); let l4 = '';
+    if (p && p.m >= 0.1 * b.m) {
+      // a planet's orbit is the orbit of its whole system, so its moons are averaged in
+      let m = b.m, x = b.x * m, y = b.y * m, vx = b.vx * m, vy = b.vy * m;
+      for (const q of bodies) if (q !== b && q.m < b.m && parentOf(q.x, q.y, q) === b) { m += q.m; x += q.x * q.m; y += q.y * q.m; vx += q.vx * q.m; vy += q.vy * q.m; }
+      x /= m; y /= m; vx /= m; vy /= m;
+      const mu = G * (m + p.m), el = elements(x - p.x, y - p.y, vx - p.vx, vy - p.vy, mu), bound = el.e < 1 && el.a > 0;
+      $('i-2').innerHTML = bound ? `Orbits ${B(the(p.name))} · a ${B(fmtDist(el.a))} · e ${B(el.e.toFixed(3))} · period ${B(fmtTime(el.period))}` : `Unbound from ${B(the(p.name))}, on an escape path`;
+      $('i-3').innerHTML = `Speed ${B(prec(Math.hypot(vx - p.vx, vy - p.vy) * KMS) + ' km/s')}` + (b.kind === 'planet' && b.flux > 0
+        ? ` · starlight ${B(prec(b.flux) + '×')} Earth's · ${B(Math.round(254.6 * Math.pow(b.flux, 0.25)) + ' K')}${habitable(b) ? ' · liquid water possible' : ''}` : '');
+      if (bound) {
+        const n = TAU / el.period * (el.h >= 0 ? 1 : -1), bits = [];
+        if (b.kind === 'planet' && b.cls !== 'comet' || b.kind === 'bd') bits.push(Math.abs(b.w - n) < 0.03 * Math.abs(n) ? `one face always turned to ${esc(the(p.name))}` : `day ${B(fmtTime(TAU / Math.abs(b.w)))}${b.w * n < 0 ? ', spinning backwards' : ''}`);
+        if (opt.tide && p.k2) {                                        // how fast the tide b raises on its parent moves b's orbit, at real strength
+          const drift = 6 * p.k2 * clamp(p.lag * (p.w - n), -0.3, 0.3) * G * b.m * Math.pow(p.R, 5) / (n * Math.pow(el.a, 7)) * AU_KM * 1e5;
+          if (Math.abs(drift) >= 0.1) bits.push(`tides ${drift > 0 ? 'widen' : 'shrink'} its orbit ${B(prec(Math.abs(drift)) + ' cm')} a year`);
+        }
+        if (t < b.hT0) { b.hE0 = b.hE; b.hT0 = t; }
+        else if (t - b.hT0 >= el.period) { b.pw = (b.hE - b.hE0) / (t - b.hT0); b.hE0 = b.hE; b.hT0 = t; }
+        if (opt.tide && b.pw * WATT >= 1e9) bits.push(`tidal heating ${B(fmtPow(b.pw * WATT) + ' W')}`);
+        if (opt.rel) { const arc = 6 * Math.PI * mu / (C2 * el.a * (1 - el.e * el.e)) * (100 / el.period) * 206265; if (arc >= 0.1) bits.push(`relativity turns its orbit ${B(prec(arc) + '″')} a century`); }
+        l4 = bits.join(' · ');
+      }
+    } else { $('i-2').textContent = p ? 'Heaviest body here. Everything else orbits it.' : 'Alone in space'; $('i-3').textContent = ''; }
+    if (b.kind === 'probe') l4 = b.dv0 ? `Fuel for ${B(b.dv.toFixed(2) + ' km/s')} of speed change left` : 'No fuel on board';
+    else if ((b.kind === 'star' || b.kind === 'wd') && b.m0) l4 = `Age ${B(fmtTime(b.age))} · ${esc(PHASES[b.phase] || '')}${b.phase === 'ms' ? `, ${Math.round(100 * b.age / b.tms)}% through` : ''}`;
+    $('i-4').innerHTML = l4;
+  }
+  function rebuildTargets() {
+    const sel = $('m-target'); sel.textContent = '';
+    const none = document.createElement('option'); none.value = ''; none.textContent = 'None'; sel.appendChild(none);
+    for (const b of bodies) if (b.label && b.kind !== 'probe' && !b.frag) { const o = document.createElement('option'); o.value = String(b.id); o.textContent = b.name; sel.appendChild(o); }
+  }
+  function updateMission() {
+    const p = probeId && bodies.find(b => b.id === probeId);
+    $('mission').hidden = !p; if (!p) return;
+    $('m-name').textContent = p.name + (p.home ? ' from ' + p.home : '');
+    $('m-target').value = p.target ? String(p.target) : '';
+    $('m-fuel').innerHTML = p.dv0 ? `Fuel for ${B(p.dv.toFixed(2) + ' km/s')} of speed change left, of ${p.dv0.toFixed(2)}` : 'No fuel on board';
+    for (const k of ['pro', 'retro', 'left', 'right']) $('bn-' + k).disabled = !(p.dv > 0);
+    const tg = p.target && bodies.find(b => b.id === p.target);
+    $('m-pred').textContent = !tg ? 'Choose a target to see how close this path takes it.' : p.done ? p.result
+      : !pred || !pred.best ? 'Working out the path…' : pred.hit === tg.name ? `On course to hit ${tg.name} in ${fmtTime(pred.best.tau)}.`
+      : `Predicted closest pass of ${tg.name}: ${fmtDist(pred.best.d)}, in ${fmtTime(pred.best.tau)}.` + (pred.hit ? ` The path ends at ${pred.hit}.` : '');
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null, master = null, soundOn = false;
+  const voices = new Map(), SCALE = [0, 3, 5, 7, 10];
+  function ping(freq, dur, type, vol) {
+    if (!ac || !soundOn || paused || rewinding) return;
+    const o = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g).connect(master); o.start(now); o.stop(now + dur + 0.05);
+  }
+  function syncSound() {                                              // each planet hums a note set by its orbital period: short years sing high
+    if (!ac) return;
+    const now = ac.currentTime;
+    master.gain.setTargetAtTime(soundOn && !paused && !rewinding ? 0.5 : 0, now, 0.1);
+    const want = new Map(bodies.filter(b => b.kind === 'planet' && b.cls !== 'comet' && !b.frag).slice(0, 8).map(b => [b.id, b]));
+    for (const [id, v] of voices) if (!want.has(id)) { v.g.gain.setTargetAtTime(0, now, 0.08); v.o.stop(now + 0.6); voices.delete(id); }
+    for (const [id, b] of want) {
+      const p = parentOf(b.x, b.y, b), el = p && elements(b.x - p.x, b.y - p.y, b.vx - p.vx, b.vy - p.vy, G * (b.m + p.m));
+      let v = voices.get(id);
+      if (!v) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; g.gain.value = 0; o.connect(g).connect(master); o.start(); v = { o, g }; voices.set(id, v); }
+      if (el && el.e < 1) {
+        const i = Math.round((1 - clamp(Math.log10(el.period / DAY) / 5, 0, 1)) * 14);
+        v.o.frequency.setTargetAtTime(131 * Math.pow(2, (Math.floor(i / 5) * 12 + SCALE[i % 5]) / 12), now, 0.15); v.g.gain.setTargetAtTime(0.08, now, 0.3);
+      } else v.g.gain.setTargetAtTime(0, now, 0.2);
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  const MINPX = { star: 6, wd: 3.5, bd: 4.5, ns: 3, bh: 4.5, jovian: 4.5, neptunian: 3.5, terran: 2.6, comet: 1.6, probe: 3 };
+  // The backdrop is painted once per resize: soft clouds of colour, a band of crowded faint stars, and a scatter of brighter ones.
+  function paintSky() {
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    const g = c.getContext && c.getContext('2d'); if (!g) { sky = null; return; }
+    const w = c.width, h = c.height; let seed = 20240611;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    g.fillStyle = '#070917'; g.fillRect(0, 0, w, h);
+    for (const [x, y, r, col] of [[0.18, 0.3, 0.7, '70,80,190'], [0.85, 0.75, 0.6, '130,60,150'], [0.62, 0.1, 0.45, '30,120,130']]) {
+      const gr = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * Math.max(w, h));
+      gr.addColorStop(0, `rgba(${col},0.13)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }
+    g.fillStyle = '#cfd4ff';
+    for (let i = 0; i < 1100; i++) {
+      const u = rnd(), off = (rnd() + rnd() + rnd() - 1.5) * 0.16, s = (0.5 + rnd() * 0.7) * dpr;
+      g.globalAlpha = 0.08 + rnd() * 0.22; g.fillRect((u + off * 0.5) * w, (0.95 - u * 0.9 + off) * h, s, s);
+    }
+    const tints = ['#ffffff', '#cfd8ff', '#ffe9cf', '#ffd2c2'];
+    for (let i = 0; i < 230; i++) { const s = (0.6 + rnd() * rnd() * 1.6) * dpr; g.globalAlpha = 0.25 + rnd() * 0.6; g.fillStyle = tints[(rnd() * 4) | 0]; g.fillRect(rnd() * w, rnd() * h, s, s); }
+    g.globalAlpha = 1; sky = c;
+  }
+  function drawStar(b, px, py, rp) {
+    const gr = Math.min(rp * 5, rp + 190);
+    ctx.globalCompositeOperation = 'lighter';                          // light adds up, so a glow brightens whatever is behind it
+    let g = ctx.createRadialGradient(px, py, rp * 0.5, px, py, gr);
+    g.addColorStop(0, b.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.5; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, gr, 0, TAU); ctx.fill();
+    if (rp < 14) {                                                     // the cross-shaped glint of a small bright point
+      const len = rp * 4 + 16; ctx.globalAlpha = 0.4; ctx.lineWidth = 1;
+      for (const [ux, uy] of [[1, 0], [0, 1]]) {
+        g = ctx.createLinearGradient(px - ux * len, py - uy * len, px + ux * len, py + uy * len);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, b.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(px - ux * len, py - uy * len); ctx.lineTo(px + ux * len, py + uy * len); ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    g = ctx.createRadialGradient(px, py, 0, px, py, rp);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, b.color); g.addColorStop(1, b.color);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+    if (rp > 10) {                                                     // a big star's edge looks dimmer than its centre
+      g = ctx.createRadialGradient(px, py, rp * 0.55, px, py, rp);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,0,0,0.3)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+    }
+  }
+  // Surface detail, drawn only once a body is big enough on screen to show it.
+  function surface(b, px, py, rp) {
+    ctx.save(); ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.clip();
+    const blob = (f, k, spin) => { ctx.beginPath(); ctx.arc(px + Math.cos(f.a + spin) * f.d * rp, py + Math.sin(f.a + spin) * f.d * rp, f.s * rp * k, 0, TAU); ctx.fill(); };
+    if (b.molten) {                                                    // glowing rock with patches of dark crust
+      const g = ctx.createRadialGradient(px, py, rp * 0.1, px, py, rp); g.addColorStop(0, '#ffd27a'); g.addColorStop(1, '#d9480f');
+      ctx.fillStyle = g; ctx.fillRect(px - rp, py - rp, rp * 2, rp * 2);
+      ctx.fillStyle = 'rgba(40,12,6,0.5)'; for (const f of b.feats) blob(f, 0.7, b.spin);
+    } else if (b.cls === 'jovian' || b.cls === 'neptunian' || b.kind === 'bd') {   // cloud bands
+      ctx.translate(px, py); ctx.rotate(-0.2);
+      for (let i = 0; i < 7; i++) {
+        const f = b.feats[i % 4];
+        ctx.fillStyle = i % 2 ? `rgba(255,255,255,${0.06 + f.s * 0.12})` : `rgba(60,30,10,${0.05 + f.d * 0.16})`;
+        ctx.fillRect(-rp, -rp + i * rp * 2 / 7 + (f.s - 0.45) * rp * 0.08, rp * 2, rp * (0.1 + f.d * 0.16));
+      }
+      if (b.name === 'Jupiter') { ctx.fillStyle = 'rgba(178,74,48,0.75)'; ctx.beginPath(); ctx.ellipse(rp * 0.3, rp * 0.32, rp * 0.2, rp * 0.11, 0, 0, TAU); ctx.fill(); }
+    } else if (habitable(b) || b.name === 'Earth') {                   // oceans, land, ice caps and cloud
+      ctx.fillStyle = '#4caf6a'; for (const f of b.feats) blob(f, 0.8, b.spin);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(px - rp, py - rp, rp * 2, rp * 0.16); ctx.fillRect(px - rp, py + rp * 0.86, rp * 2, rp * 0.14);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = Math.max(1, rp * 0.09); ctx.lineCap = 'round';
+      for (const f of b.feats) { ctx.beginPath(); ctx.ellipse(px, py + (f.d - 0.45) * rp * 1.5, rp * (0.5 + f.s), rp * 0.16, 0, f.a, f.a + 1.3); ctx.stroke(); }
+    } else {                                                           // bare rock: darker patches, and a polar cap where it is cold
+      ctx.fillStyle = 'rgba(0,0,0,0.16)'; for (const f of b.feats) blob(f, 0.45, 0);
+      if (b.name === 'Mars' || (b.flux > 0 && b.flux < 0.53 && b.m > 0.05 * ME)) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(px - rp, py - rp, rp * 2, rp * 0.2); }
+    }
+    ctx.restore();
+  }
+  function drawBody(b, px, py, rp, lx, ly) {
+    if (b.kind === 'star' || b.kind === 'ns' || b.kind === 'wd') { drawStar(b, px, py, rp); return; }
+    if (b.kind === 'bh') {                                            // a black disc inside a thin ring of bent light
+      const g = ctx.createRadialGradient(px, py, rp, px, py, rp + 12);
+      g.addColorStop(0, 'rgba(183,140,255,0.55)'); g.addColorStop(1, 'rgba(183,140,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp + 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#d9c2ff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px, py, rp + 1, 0, TAU); ctx.stroke();
+      return;
+    }
+    if (b.kind === 'probe') {
+      ctx.fillStyle = b.id === probeId ? '#ffc24b' : '#ffffff'; ctx.beginPath();
+      ctx.moveTo(px, py - 4.5); ctx.lineTo(px + 4.5, py); ctx.lineTo(px, py + 4.5); ctx.lineTo(px - 4.5, py); ctx.closePath(); ctx.fill();
+      return;
+    }
+    if (b.cls === 'comet') {                                          // the tail always points away from the star and grows as the comet warms
+      const len = clamp(26 * Math.sqrt(b.flux), 0, 90), tx = px - lx * len, ty = py - ly * len;
+      if (len > 2) {
+        const g = ctx.createLinearGradient(px, py, tx, ty);
+        g.addColorStop(0, 'rgba(216,243,255,0.8)'); g.addColorStop(1, 'rgba(216,243,255,0)');
+        ctx.strokeStyle = g; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.globalAlpha = 0.5; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - lx * len * 0.45, py - ly * len * 0.45); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+      return;
+    }
+    const ringArc = (from, to, alpha) => {                            // two bands with a gap between them
+      for (const [k, w, al] of [[1.5, 0.3, 0.8], [2.02, 0.2, 0.5]]) {
+        ctx.strokeStyle = b.color; ctx.globalAlpha = alpha * al; ctx.lineWidth = Math.max(1, rp * w);
+        ctx.beginPath(); ctx.ellipse(px, py, rp * k, rp * k * 0.3, -0.45, from, to); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    };
+    if (b.ring) ringArc(Math.PI, TAU, 0.75);
+    ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+    if (rp > 4.5) surface(b, px, py, rp);
+    if (b.molten) {                                                   // fresh from an impact, it glows
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35;
+      const g = ctx.createRadialGradient(px, py, rp * 0.6, px, py, rp * 2.4); g.addColorStop(0, '#ff8a4c'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp * 2.4, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    } else if (rp > 3 && (lx || ly)) {                                // day side faces the brightest star
+      const g = ctx.createRadialGradient(px + lx * rp * 0.55, py + ly * rp * 0.55, rp * 0.1, px, py, rp * 1.05);
+      g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(5,6,20,0.72)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rp, 0, TAU); ctx.fill();
+      if (rp > 6 && (b.cls !== 'terran' || habitable(b) || b.name === 'Earth' || b.name === 'Venus')) {   // a thin rim of air
+        ctx.strokeStyle = b.color; ctx.globalAlpha = 0.3; ctx.lineWidth = clamp(rp * 0.05, 1, 3); ctx.beginPath(); ctx.arc(px, py, rp + ctx.lineWidth * 0.5, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+    if (b.ring) ringArc(0, Math.PI, 1);
+  }
+  function launchState() {                                            // the body that would be launched if the pointer were released now
+    const o = origin(), cx = o.x + cam.x, cy = o.y + cam.y;
+    const x = (ptr.x0 - W / 2) / S + cx, y = (H / 2 - ptr.y0) / S + cy;
+    const dx = ptr.x0 - ptr.x, dy = -(ptr.y0 - ptr.y), len = Math.hypot(dx, dy) || 1;
+    const ref = parentOf(x, y), d = ref ? Math.hypot(x - ref.x, y - ref.y) : 1;
+    const vc = ref ? Math.sqrt(G * ref.m / d) : 1, sp = vc * len / 90;   // a 90 pixel pull gives exactly circular speed
+    return { x, y, ref, sp, vx: (ref ? ref.vx : 0) + dx / len * sp, vy: (ref ? ref.vy : 0) + dy / len * sp };
+  }
+  function tag(text, x, y, col) {
+    const w = ctx.measureText(text).width + 14;
+    ctx.fillStyle = 'rgba(10,12,28,0.82)'; ctx.fillRect(x - w / 2, y - 13, w, 18);
+    ctx.fillStyle = col; ctx.fillText(text, x, y);
+  }
+  function drawPath(pr, X, Y, col) {
+    if (!pr || pr.tt.length < 3) return;
+    const F = pr.fr && bodies.find(b => b.id === pr.fr), bx = F ? F.x : 0, by = F ? F.y : 0;
+    const end = pr.best ? Math.max(pr.best.tau * 1.3, pr.span * 0.25) : pr.span;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3; ctx.setLineDash([3, 4]); ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i < pr.tt.length && pr.tt[i] <= end; i++) {
+      const px = X(bx + pr.pts[i * 2]), py = Y(by + pr.pts[i * 2 + 1]);
+      if (Math.abs(px) > 30000 || Math.abs(py) > 30000) { pen = false; continue; }
+      if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py); pen = true;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    if (pr.best && pr.tgName) {                                        // where the probe and its target will each be at their closest
+      const ax = X(bx + pr.best.px), ay = Y(by + pr.best.py), gx = X(bx + pr.best.gx), gy = Y(by + pr.best.gy);
+      if (Math.abs(gx) < 30000 && Math.abs(gy) < 30000) {
+        ctx.beginPath(); ctx.arc(gx, gy, 6, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(gx, gy); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ax, ay, 2.5, 0, TAU); ctx.fill();
+        ctx.fillText(`${pr.tgName} in ${fmtTime(pr.best.tau)}`, gx, gy - 12);
+      }
+    }
+  }
+  function draw(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sky) ctx.drawImage(sky, 0, 0, W, H); else { ctx.fillStyle = '#0a0c1c'; ctx.fillRect(0, 0, W, H); }
+    const o = origin(), cx = o.x + cam.x, cy = o.y + cam.y;
+    const X = x => (x - cx) * S + W / 2, Y = y => H / 2 - (y - cy) * S;
+    ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+
+    for (const s of bodies) if (s.L > 0) {                            // where a planet gets between 0.53 and 1.1 times Earth's sunlight
+      const ri = Math.sqrt(s.L / 1.1) * S, ro = Math.sqrt(s.L / 0.53) * S, px = X(s.x), py = Y(s.y);
+      if (ro < 10 || ri > 5000) continue;
+      ctx.fillStyle = 'rgba(110,231,160,0.06)';
+      ctx.beginPath(); ctx.arc(px, py, ro, 0, TAU); ctx.arc(px, py, ri, 0, TAU, true); ctx.fill();
+      ctx.strokeStyle = 'rgba(110,231,160,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 8]);
+      ctx.beginPath(); ctx.arc(px, py, ri, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, ro, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      if (ro > 70) { ctx.fillStyle = 'rgba(110,231,160,0.65)'; ctx.fillText('habitable zone', px, py - ro - 6); }
+    }
+    for (const sh of shells) {                                        // gas thrown off by a dying star
+      const r = (t - sh.t0) * sh.v * S;
+      if (r > 5000 || t < sh.t0) { sh.dead = true; continue; }
+      ctx.globalAlpha = clamp(1 - r / 5000, 0, 1) * 0.8; ctx.strokeStyle = sh.c; ctx.lineWidth = sh.w;
+      ctx.beginPath(); ctx.arc(X(sh.s.x), Y(sh.s.y), r, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (shells.some(s => s.dead)) shells = shells.filter(s => !s.dead);
+
+    if (opt.orbits || opt.soi || opt.lagrange) {
+      const par = new Map(); for (const b of bodies) par.set(b, parentOf(b.x, b.y, b));
+      ctx.lineWidth = 1;
+      for (const b of bodies) {
+        const p = par.get(b); if (!p || p.m < b.m || b.kind === 'probe') continue;
+        const rx = b.x - p.x, ry = b.y - p.y;
+        if (opt.orbits && !b.frag) {                                   // the ellipse each body is on at this instant
+          const el = elements(rx, ry, b.vx - p.vx, b.vy - p.vy, G * (b.m + p.m)), ap = el.a * S;
+          if (el.a > 0 && el.e < 0.995 && ap > 4 && ap < 30000) {
+            ctx.strokeStyle = b.color; ctx.globalAlpha = 0.22; ctx.beginPath();
+            ctx.ellipse(X(p.x - el.a * el.e * Math.cos(el.w)), Y(p.y - el.a * el.e * Math.sin(el.w)), ap, ap * Math.sqrt(1 - el.e * el.e), -el.w, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+          }
+        }
+        if (opt.soi && b.cls !== 'comet' && !b.frag) {                 // inside this circle the body's own gravity wins
+          const hp = Math.hypot(rx, ry) * Math.cbrt(b.m / (3 * p.m)) * S;
+          if (hp > 8 && hp < 20000) { ctx.strokeStyle = 'rgba(165,180,255,0.45)'; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(X(b.x), Y(b.y), hp, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+        }
+      }
+      if (opt.lagrange) {                                              // the five points where a small object can keep step with a planet
+        let f = followId && bodies.find(b => b.id === followId), Bq = null; if (f && f.kind === 'probe') f = null;
+        if (f && par.get(f) && par.get(f).m > f.m) Bq = f;
+        else for (const b of bodies) { const p = par.get(b); if (p && p.m > b.m && (!f || p === f) && b.kind !== 'probe' && !b.frag && (!Bq || b.m > Bq.m)) Bq = b; }
+        if (Bq) {
+          const P = par.get(Bq), rx = Bq.x - P.x, ry = Bq.y - P.y, mu = Bq.m / (P.m + Bq.m), k = Math.cbrt(mu / 3), c = 0.5, s = Math.sqrt(3) / 2;
+          const pts = [['L1', 1 - k, 0], ['L2', 1 + k, 0], ['L3', -(1 + 5 * mu / 12), 0], ['L4', c, s], ['L5', c, -s]];
+          ctx.strokeStyle = '#ffc24b'; ctx.fillStyle = '#ffc24b'; ctx.lineWidth = 1.2;
+          const far = Math.hypot(rx, ry) * k * S > 14;
+          for (const [name, u, w] of pts) {
+            const px = X(P.x + rx * u - ry * w), py = Y(P.y + ry * u + rx * w);
+            ctx.beginPath(); ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py); ctx.moveTo(px, py - 4); ctx.lineTo(px, py + 4); ctx.stroke();
+            if (far || name > 'L2') ctx.fillText(name, px, py - 8);
+          }
+        }
+      }
+    }
+
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.3;
+    for (const b of bodies) {                                          // paths are drawn relative to whatever is being followed
+      const tr = b.trail, n = tr.length / 2; if (n < 2) continue;
+      ctx.strokeStyle = b.color;
+      for (let c = 0; c < 4; c++) {
+        const i0 = Math.floor(n * c / 4), i1 = Math.min(n - 1, Math.floor(n * (c + 1) / 4));
+        if (i1 <= i0) continue;
+        ctx.globalAlpha = 0.14 + c * 0.13; ctx.beginPath();
+        for (let i = i0; i <= i1; i++) { const px = (tr[i * 2] - cam.x) * S + W / 2, py = H / 2 - (tr[i * 2 + 1] - cam.y) * S; if (i === i0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        if (c === 3) ctx.lineTo(X(b.x), Y(b.y));
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 0.85;
+    for (const d of dust) { const px = X(d.x), py = Y(d.y); if (px > -2 && px < W + 2 && py > -2 && py < H + 2) { ctx.fillStyle = d.c; ctx.fillRect(px - 0.9, py - 0.9, 1.8, 1.8); } }
+    ctx.globalAlpha = 1;
+
+    for (const b of bodies) {
+      const px = X(b.x), py = Y(b.y), rp = Math.max(MINPX[b.cls || b.kind] || 3, b.R * S);
+      if (px < -300 - rp || px > W + 300 + rp || py < -300 - rp || py > H + 300 + rp) continue;
+      const l = lightAt(b.x, b.y);
+      drawBody(b, px, py, Math.min(rp, 6000), l.lx, -l.ly);
+      if (b.id === followId) { ctx.strokeStyle = '#e9ebff'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(px, py, Math.min(rp, 6000) + 7, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+      // a name is skipped when it would sit on top of a heavier neighbour's
+      if (b.id === followId || (b.label && !bodies.some(c => c !== b && c.label && c.m > b.m && Math.abs(X(c.x) - px) < 30 && Math.abs(Y(c.y) - py) < 12))) { ctx.fillStyle = 'rgba(233,235,255,0.75)'; ctx.fillText(b.name, px, py + Math.min(rp, 400) + 14); }
+    }
+    for (const r of pulses) {
+      r.life -= dt; ctx.globalAlpha = clamp(r.life / 0.7, 0, 1); ctx.strokeStyle = '#ffb37a'; ctx.lineWidth = 1.5;
+      const gx = X(r.b.x), gy = Y(r.b.y), gr = 26 + (0.7 - r.life) * 70, g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+      ctx.beginPath(); ctx.arc(gx, gy, 6 + (0.7 - r.life) * 50, 0, TAU); ctx.stroke();
+      g.addColorStop(0, 'rgba(255,220,160,0.9)'); g.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, gr, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
+    pulses = pulses.filter(r => r.life > 0); ctx.globalAlpha = 1;
+
+    ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+    if (pred && !(ptr && tool === 'probe' && ptr.moved)) drawPath(pred, X, Y, '#ffc24b');
+
+    const home = tool === 'probe' && !overlay ? homePlanet() : null;
+    if (home) {                                                        // which way the home planet is heading: forwards gains speed, backwards loses it
+      const hp = parentOf(home.x, home.y, home), wx = home.vx - (hp ? hp.vx : 0), wy = home.vy - (hp ? hp.vy : 0), w = Math.hypot(wx, wy) || 1;
+      const ax = X(home.x), ay = Y(home.y), ex = ax + wx / w * 46, ey = ay - wy / w * 46, an = Math.atan2(ey - ay, ex - ax);
+      ctx.strokeStyle = '#6ee7d8'; ctx.fillStyle = '#6ee7d8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax + wx / w * 10, ay - wy / w * 10); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - 8 * Math.cos(an - 0.4), ey - 8 * Math.sin(an - 0.4)); ctx.lineTo(ex - 8 * Math.cos(an + 0.4), ey - 8 * Math.sin(an + 0.4)); ctx.closePath(); ctx.fill();
+    }
+    if (ptr && tool === 'probe' && ptr.moved) {                        // aiming a probe: its real path through every body's gravity
+      const d = departure();
+      if (d) {
+        if (!ptr.pred || frameNo % 2 === 0) ptr.pred = predict(d.x, d.y, d.vx, d.vy, defaultTarget(d.home), followId || 0);
+        drawPath(ptr.pred, X, Y, '#ffc24b');
+        const b = ptr.pred && ptr.pred.best, g = b && named(ptr.pred.tgName), need = g ? nearOf(g) : 0, good = b && b.d < need;
+        ctx.strokeStyle = '#8b90b8'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(ptr.x0, ptr.y0); ctx.lineTo(ptr.x, ptr.y); ctx.stroke(); ctx.setLineDash([]);
+        const tx = clamp(ptr.x0, Math.min(180, W / 2), Math.max(W - 180, W / 2)), ty = Math.max(34, ptr.y0 - 32);
+        ctx.font = '500 13px "IBM Plex Mono", monospace'; ctx.textAlign = 'center';
+        tag(`${prec(d.vinf)} km/s · uses ${d.cost.toFixed(2)} of ${budget().toFixed(2)} km/s fuel`, tx, ty, '#e9ebff');
+        if (b) tag(`passes ${the(ptr.pred.tgName)} at ${fmtDist(b.d)}` + (good ? ' · on target' : ` (need under ${fmtDist(need)})`), tx, ty + 18, good ? '#6ee7a0' : '#ffc24b');
+      }
+    }
+    if (ptr && tool === 'launch' && ptr.moved) {                      // preview: the exact two-body orbit this launch starts on
+      const a = launchState(), m = MASSES[massIx];
+      let label = `${prec(Math.hypot(a.vx - (a.ref ? a.ref.vx : 0), a.vy - (a.ref ? a.ref.vy : 0)) * KMS)} km/s`, bad = false;
+      if (a.ref) {
+        const el = elements(a.x - a.ref.x, a.y - a.ref.y, a.vx - a.ref.vx, a.vy - a.ref.vy, G * (a.ref.m + m.m));
+        const tmp = { m: m.m, kind: m.kind, cls: m.cls }; physical(tmp);
+        ctx.strokeStyle = '#e9ebff'; ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.setLineDash([2, 5]); ctx.beginPath();
+        const sgn = el.h >= 0 ? 1 : -1, lim = el.e >= 1 ? Math.acos(-1 / el.e) * 0.98 : Math.PI;
+        let pen = false;
+        for (let i = 0; i <= 180; i++) {
+          const th = -lim + 2 * lim * i / 180, r = el.p / (1 + el.e * Math.cos(th));
+          const px = X(a.ref.x + r * Math.cos(el.w + sgn * th)), py = Y(a.ref.y + r * Math.sin(el.w + sgn * th));
+          if (r > 0 && Math.abs(px) < 20000 && Math.abs(py) < 20000) { if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py); pen = true; } else pen = false;
+        }
+        ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        const roche = tmp.kind === 'planet' && tmp.cls !== 'comet' && a.ref.m > 10 * tmp.m ? 2.44 * tmp.R * Math.cbrt(a.ref.m / tmp.m) : 0;
+        if (el.peri < a.ref.R + tmp.R) { label += ` · hits ${the(a.ref.name)}`; bad = true; }
+        else if (el.peri < roche) { label += ' · torn apart at closest approach'; bad = true; }
+        else if (el.e >= 1) { label += ` · escapes ${the(a.ref.name)}`; bad = true; }
+        else label += ` · e ${el.e.toFixed(2)} · period ${fmtTime(el.period)}`;
+      }
+      ctx.strokeStyle = '#8b90b8'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(ptr.x0, ptr.y0); ctx.lineTo(ptr.x, ptr.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#e9ebff'; ctx.beginPath(); ctx.arc(ptr.x0, ptr.y0, 4, 0, TAU); ctx.fill();
+      ctx.font = '500 13px "IBM Plex Mono", monospace';
+      tag(label, clamp(ptr.x0, Math.min(W / 2, 170), Math.max(W / 2, W - 170)), ptr.y0 - 16, bad ? '#ff6b5e' : '#6ee7d8');
+    }
+
+    // scale bar
+    let len = 110 / S, unit = 'AU';
+    if (len < 0.005) { len *= AU_KM; unit = 'km'; }
+    const mag = Math.pow(10, Math.floor(Math.log10(len))), nice = (len / mag >= 5 ? 5 : len / mag >= 2 ? 2 : 1) * mag, bar = nice / (unit === 'km' ? AU_KM : 1) * S;
+    ctx.strokeStyle = '#8b90b8'; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(W - 16 - bar, 18); ctx.lineTo(W - 16 - bar, 24); ctx.lineTo(W - 16, 24); ctx.lineTo(W - 16, 18); ctx.stroke();
+    ctx.font = '500 11px "IBM Plex Mono", monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#8b90b8';
+    ctx.fillText(`${nice >= 1000 ? Math.round(nice).toLocaleString('en-US') : +nice.toPrecision(1)} ${unit}`, W - 16, 40);
+    if (!paused && !rewinding && !overlay && rateNow < rate * 0.8) { ctx.fillStyle = '#ffc24b'; ctx.fillText(rateCap < rate ? `slow motion for the flyby: ${fmtTime(rateNow)}/s` : `slowed to ${fmtTime(rateNow)}/s to resolve a close orbit`, W - 16, 56); }
+
+    if (flash > 0) { ctx.fillStyle = `rgba(255,240,210,${flash * 0.85})`; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 1.2); }
+    if (rewinding) { ctx.fillStyle = '#ffc24b'; ctx.textAlign = 'center'; ctx.font = '500 13px "IBM Plex Mono", monospace'; ctx.fillText(hist.length > 1 ? '◀◀ rewinding' : '◀◀ start of tape', W / 2, 24); }
+  }
+
+  function spray() {
+    const o = origin(), x0 = (ptr.x - W / 2) / S + o.x + cam.x, y0 = (H / 2 - ptr.y) / S + o.y + cam.y, ref = parentOf(x0, y0);
+    for (let i = 0; i < 4; i++) {
+      const x = x0 + (Math.random() - 0.5) * 14 / S, y = y0 + (Math.random() - 0.5) * 14 / S;
+      if (!ref) { addDust(x, y, 0, 0, SAND[i % 3]); continue; }
+      const rx = x - ref.x, ry = y - ref.y, r = Math.hypot(rx, ry) || 1e-9, v = Math.sqrt(G * ref.m / r) * (0.99 + Math.random() * 0.02);
+      addDust(x, y, ref.vx - ry / r * v, ref.vy + rx / r * v, SAND[i % 3]);
+    }
+  }
+  function readouts() {
+    tint();
+    $('l-time').textContent = epoch ? 'Date' : 'Elapsed';
+    $('s-time').textContent = epoch ? new Date(epoch + t * 365.25 * 864e5).toISOString().slice(0, 10) : fmtTime(t);
+    $('s-bodies').textContent = bodies.length + (dust.length ? ' + ' + dust.length : '');
+    $('s-hab').textContent = bodies.filter(habitable).length;
+    const E = energy();
+    if (E0 === null) E0 = E;
+    $('s-energy').textContent = opt.aging || opt.tide > 1 || strong.length || !(Math.abs(E0) > 1e-30) ? '–' : fmtSci(Math.abs((E - E0) / E0));
+    if (listDirty) { rebuildTargets(); listDirty = false; }
+    updateInfo(); updateMission(); updateGoal(); syncSound();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 30); last = now;
+    if (rewinding) { if (frameNo % 3 === 0) stepBack(); }
+    else if (!paused && !overlay && dt > 0) {
+      if (ptr && tool === 'dust') spray();
+      if (opt.aging) ageStars(dt);
+      rateCap = flybyCap();
+      const done = advance(dt);
+      rateNow += (done / dt - rateNow) * 0.1;
+      trackProbes();
+      missionTick(done);
+      snapClock += dt;
+      if (snapClock >= 0.25) { snapClock = 0; hist.push(snap()); if (hist.length > 80) hist.shift(); }
+    }
+    updatePrediction();
+    draw(dt);
+    if (frameNo++ % 12 === 0) readouts();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- input ---------- */
+  const at = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const touches = new Map(); let pinch = null;
+  // Change the zoom while keeping the point under (sx, sy) where it is on screen.
+  function zoomAbout(sx, sy, s) {
+    const o = origin(), wx = (sx - W / 2) / S + o.x + cam.x, wy = (H / 2 - sy) / S + o.y + cam.y;
+    setZoom(s);
+    cam.x = wx - (sx - W / 2) / S - o.x; cam.y = wy - (H / 2 - sy) / S - o.y;
+  }
+  cv.addEventListener('pointerdown', e => {
+    const p = at(e); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    touches.set(e.pointerId, p);
+    if (touches.size >= 2) {                                          // a second finger turns the gesture into pinch-and-pan
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; ptr = null; return;
+    }
+    ptr = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, cx: cam.x, cy: cam.y, pred: null };
+    if (tool === 'dust') $('hint').hidden = true;
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = at(e);
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, p);
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      zoomAbout(x, y, S * d / pinch.d);
+      cam.x -= (x - pinch.x) / S; cam.y += (y - pinch.y) / S;
+      pinch.d = d; pinch.x = x; pinch.y = y; return;
+    }
+    if (!ptr) return;
+    ptr.x = p.x; ptr.y = p.y;
+    if (Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 5) ptr.moved = true;
+    if (tool === 'move' && ptr.moved) { cam.x = ptr.cx - (p.x - ptr.x0) / S; cam.y = ptr.cy + (p.y - ptr.y0) / S; }
+  });
+  cv.addEventListener('pointerup', e => {
+    touches.delete(e.pointerId);
+    if (pinch) { if (touches.size < 2) pinch = null; ptr = null; return; }
+    if (!ptr) return;
+    if (tool !== 'dust' && !ptr.moved) {                              // a tap: follow what was tapped, or let go
+      const o = origin(), cx = o.x + cam.x, cy = o.y + cam.y; let best = null, bd = 1e9;
+      for (const b of bodies) {
+        const d = Math.hypot((b.x - cx) * S + W / 2 - ptr.x0, H / 2 - (b.y - cy) * S - ptr.y0) - Math.max(MINPX[b.cls || b.kind] || 3, b.R * S);
+        if (d < 14 && d < bd) { best = b; bd = d; }
+      }
+      follow(best ? best.id : 0);
+      if (best && best.kind === 'probe') { probeId = best.id; pred = null; }
+      say(best ? 'Following ' + the(best.name) + '. Tap empty space to let go.' : HINTS[tool]);
+    } else if (tool === 'probe' && ptr.moved) launchProbe();
+    else if (tool === 'launch' && ptr.moved) {
+      if (bodies.length >= MAX_BODIES - 10) say('The sky is full. Clear some bodies first.');
+      else { const a = launchState(), m = MASSES[massIx]; addBody({ name: m.name, m: m.m, kind: m.kind, cls: m.cls, x: a.x, y: a.y, vx: a.vx, vy: a.vy, user: true }); if (!mission) $('hint').hidden = true; }
+    }
+    ptr = null;
+  });
+  cv.addEventListener('pointercancel', e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; ptr = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoomAbout(p.x, p.y, S * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+
+  MASSES.forEach((m, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = m.label; $('mass').appendChild(o); });
+  $('mass').value = String(massIx);
+  $('mass').addEventListener('change', e => { massIx = +e.target.value; });
+  $('tools').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    tool = b.dataset.tool;
+    for (const x of $('tools').children) x.setAttribute('aria-pressed', x === b);
+    say(HINTS[tool]);
+  });
+  $('setup').addEventListener('change', e => { const k = e.target.value; e.target.value = ''; if (SETUPS[k]) load(k); });
+  $('rate').addEventListener('change', e => { rate = RATES[e.target.value] || rate; });
+  $('b-pause').addEventListener('click', togglePause);
+  const rw = $('b-rewind');
+  rw.addEventListener('pointerdown', e => { try { rw.setPointerCapture(e.pointerId); } catch (err) {} rewinding = true; rw.setAttribute('aria-pressed', true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) rw.addEventListener(ev, () => { rewinding = false; rw.setAttribute('aria-pressed', false); });
+  rw.addEventListener('click', e => { if (e.detail === 0) for (let i = 0; i < 12; i++) stepBack(); });
+  rw.addEventListener('contextmenu', e => e.preventDefault());
+  $('b-in').addEventListener('click', () => setZoom(S * 1.6));
+  $('b-out').addEventListener('click', () => setZoom(S / 1.6));
+  $('b-fit').addEventListener('click', () => {
+    follow(0); cam.x = cam.y = 0;
+    let r = 0; for (const b of bodies) r = Math.max(r, Math.hypot(b.x, b.y));
+    if (r) setZoom(0.44 * Math.min(W, H) / r);
+  });
+  $('b-clear').addEventListener('click', () => load('empty'));
+  $('b-options').addEventListener('click', e => { const el = $('options'); el.hidden = !el.hidden; e.currentTarget.setAttribute('aria-pressed', !el.hidden); });
+
+  $('o-rel').addEventListener('change', e => { opt.rel = e.target.checked; E0 = null; });
+  $('o-tide').addEventListener('change', e => { opt.tide = +e.target.value || 0; E0 = null; });
+  $('o-aging').addEventListener('change', e => { opt.aging = +e.target.value || 0; E0 = null; if (opt.aging && !bodies.some(b => b.kind === 'star' && b.m0)) say('There is no star here to age.'); });
+  $('o-orbits').addEventListener('change', e => { opt.orbits = e.target.checked; });
+  $('o-lagrange').addEventListener('change', e => { opt.lagrange = e.target.checked; });
+  $('o-soi').addEventListener('change', e => { opt.soi = e.target.checked; });
+  $('b-nova').addEventListener('click', () => nova());
+  $('o-sound').addEventListener('change', e => {
+    soundOn = e.target.checked;
+    if (soundOn && !ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); }
+    }
+    if (ac && ac.state === 'suspended') ac.resume();
+    syncSound();
+  });
+
+  // probe controls: a tap is a small nudge, holding keeps firing
+  $('m-target').addEventListener('change', e => {
+    const p = bodies.find(b => b.id === probeId); if (!p) return;
+    p.target = +e.target.value || 0; p.minD2 = Infinity; p.done = false; p.result = ''; p.tgo = null; pred = null; updateMission();
+  });
+  let burnTimer = 0;
+  const stopBurn = () => { if (burnTimer) { clearInterval(burnTimer); burnTimer = 0; } };
+  $('burns').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    let n = 0; stopBurn(); burn(b.dataset.burn, 0.01); updateMission();
+    burnTimer = setInterval(() => { burn(b.dataset.burn, ++n > 10 ? 0.05 : 0.01); updateMission(); }, 100);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('burns').addEventListener(ev, stopBurn);
+  $('burns').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled && e.detail === 0) { burn(b.dataset.burn, 0.05); updateMission(); } });
+  $('burns').addEventListener('contextmenu', e => e.preventDefault());
+
+  // saved systems
+  $('sv-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('sv-name').value.trim().slice(0, 40) || 'Untitled system', rec = { name, code: serialize(), at: new Date().toISOString() };
+    try {
+      if (db) await db.collection('systems').add(rec);
+      else { saves.push({ id: 'l' + Date.now(), name: rec.name, code: rec.code, at: rec.at }); renderSaves(); localStorage.setItem('orbits-saves', JSON.stringify(saves)); }
+      $('sv-name').value = ''; note(`Saved "${name}".`);
+    } catch (err) {
+      const c = err && err.code;
+      note(c === 'invalid_argument' ? 'You can load saved systems here, but only people who can edit this page can add one.' : c === 'quota_exceeded' ? 'Storage is full. Delete a saved system first.'
+        : db ? 'Could not save. Try again in a moment.' : 'Saved for this visit only. This browser is not keeping page data.');
+    }
+  });
+  $('sv-list').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const s = saves.find(x => String(x.id) === b.dataset.id); if (!s) return;
+    if (b.dataset.act === 'load') { note(restore(s.code) ? `Loaded "${String(s.name || 'Untitled').slice(0, 40)}".` : 'That save could not be read.'); return; }
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Really delete?'; return; }
+    try {
+      if (db) await db.collection('systems').doc(s.id).delete();
+      else { saves = saves.filter(x => x !== s); renderSaves(); localStorage.setItem('orbits-saves', JSON.stringify(saves)); }
+      note('Deleted.');
+    } catch (err) { note(db ? 'Could not delete that. Only people who can edit this page can.' : 'Deleted for this visit.'); }
+  });
+  $('sv-copy').addEventListener('click', () => {
+    const code = serialize(), fallback = () => { const ta = $('sv-code'); ta.value = code; ta.select(); note('Copy the code from the box.'); };
+    try { navigator.clipboard.writeText(code).then(() => note('Share code copied. Anyone can paste it here and press Load code.'), fallback); } catch (err) { fallback(); }
+  });
+  $('sv-load').addEventListener('click', () => {
+    const code = $('sv-code').value.trim();
+    note(!code ? 'Paste a share code into the box first.' : restore(code) ? 'Loaded.' : "That doesn't look like a share code.");
+  });
+
+  /* ---------- missions: a scene, three goals, and a check that runs every frame ---------- */
+  const MM = 0.0123 * ME, STAR = '★', NOSTAR = '☆', starsText = n => STAR.repeat(n) + NOSTAR.repeat(3 - n);
+  let progress = { stars: {}, seen: false }, progRef = null, progBusy = Promise.resolve(), goalEls = [];
+  const budget = () => (mission && mission.budget) || DV0;
+  const users = f => bodies.filter(b => b.user && (!f || f(b)));
+  function named(n) { return bodies.find(b => b.name === n); }
+  const inZone = b => { if (b.kind !== 'planet') return false; b.flux = lightAt(b.x, b.y).f; return habitable(b); };
+  function zoneTick(need, levels) {
+    let n = 0, inz = 0, best = 0;
+    for (const b of users()) if (b.stay > 0) { inz++; if (b.stay > best) best = b.stay; if (b.stay >= need) n++; }
+    const got = n >= levels[2] ? 3 : n >= levels[1] ? 2 : n >= levels[0] ? 1 : 0;
+    return { got, over: got === 3, text: !users().length ? 'Launch a planet into the green band.' : `${inz} in the zone, ${n} there long enough · longest stay ${fmtTime(Math.min(best, need))} of ${fmtTime(need)}` };
+  }
+  // A probe flight to one target. Stars: arrive, pass close, and pass close with fuel to spare.
+  const flight = o => Object.assign({ group: 'Deep space', rate: 'd1', cruise: 'd10', fuel: 0.5, near: g => 100 * g.R, close: g => 20 * g.R,
+    setup() { solarSystem(this.dy, true, this.extra); return { extent: this.extent, rate: this.rate, tool: 'probe' }; },
+    goals() { const g = named(this.target); return [`Fly a probe within ${fmtDist(this.near(g))} of ${the(this.target)}`, `Pass within ${fmtDist(this.close(g))}`, `Pass that close with ${this.fuel} km/s of fuel left`]; },
+    tick() {
+      const g = named(this.target); if (!g) return { got: 0, over: false, text: The(this.target) + ' is gone. Restart to try again.' };
+      const near = this.near(g), close = this.close(g); let got = 0, last = null;
+      for (const p of users(b => b.kind === 'probe').concat(flown)) {
+        last = p;
+        if (p.done && p.target === g.id) { const md = Math.sqrt(p.minD2), s = md < near ? md < close ? p.dv >= this.fuel ? 3 : 2 : 1 : 0; if (s > got) got = s; }
+      }
+      const a = bodies.find(b => b.id === probeId && b.user) || last;
+      const text = !a ? `Drag to aim. The label shows how close the path passes; you need under ${fmtDist(near)}.`
+        : a.done ? (Math.sqrt(a.minD2) < near ? a.result : `Passed at ${fmtDist(Math.sqrt(a.minD2))}; you need under ${fmtDist(near)}. Launch another probe, or hold rewind.`)
+        : pred && pred.best && probeId === a.id && a.target === g.id ? `On course to pass at ${fmtDist(pred.best.d)}. You need under ${fmtDist(near)}.` : 'In flight.';
+      return { got, text, over: got > 0 && (got === 3 || !a || a.done) };
+    } }, o);
+  const MISSIONS = [
+    { id: 'orbit', group: 'Flight school', title: 'First orbit', brief: 'Launch a planet that makes it all the way around the Sun.',
+      goals: ['Launch a body that completes one lap of the Sun', 'Do it on an orbit with eccentricity under 0.3', 'Under 0.05: almost a perfect circle'],
+      hint: 'Drag anywhere and watch the label. It names the orbit you will get before you let go: e is the eccentricity, and zero is a perfect circle.',
+      setup() { sun(); return { extent: 2.4, rate: 'd30', tool: 'launch', mass: 3 }; },
+      tick() {
+        const s = hier()[0]; let got = 0, lead = null;
+        for (const b of users(b => b.kind !== 'probe' && b.lapRef === s)) {
+          if (!lead || Math.abs(b.lap) > Math.abs(lead.lap)) lead = b;
+          if (Math.abs(b.lap) >= TAU && !b.aux) { const e = elements(b.x - s.x, b.y - s.y, b.vx - s.vx, b.vy - s.vy, G * (s.m + b.m)).e; b.aux = e < 0.05 ? 3 : e < 0.3 ? 2 : 1; }
+          if (b.aux > got) got = b.aux;
+        }
+        const e = lead ? elements(lead.x - s.x, lead.y - s.y, lead.vx - s.vx, lead.vy - s.vy, G * (s.m + lead.m)).e : 0;
+        return { got, over: got === 3, text: !lead ? 'Drag anywhere in the sky and let go.' : `${Math.min(100, Math.round(Math.abs(lead.lap) / TAU * 100))}% of a lap · eccentricity ${e.toFixed(2)}` };
+      } },
+    { id: 'zone', group: 'Flight school', title: 'Goldilocks', brief: 'Park rocky planets where water could stay liquid: not too hot, not too cold.',
+      goals: ['Keep a rocky planet in the green habitable zone for 2 years', 'Keep two there at once', 'Keep three there at once'],
+      hint: 'A planet has to be Mars mass or heavier to count, and its whole orbit must stay inside the green band, so aim for a near-circle.',
+      setup() { sun(); return { extent: 2.4, rate: 'd30', tool: 'launch', mass: 3 }; },
+      keep: inZone, tick() { return zoneTick(2, [1, 2, 3]); } },
+    { id: 'moon', group: 'Flight school', title: 'A moon of your own', brief: 'Give Earth a moon that stays.',
+      goals: ['Launch a moon that completes 3 laps of Earth', 'Have two such moons at once', 'Have three at once'],
+      hint: 'Start the drag close to Earth. Near a planet, speed is measured against that planet, and the label says whether the moon will stay or escape.',
+      setup() { planet(sun(), SOL[2]); return { extent: 0.005, rate: 'd1', follow: 'Earth', tool: 'launch', mass: 1 }; },
+      tick() {
+        const e = named('Earth'); if (!e) return { got: 0, over: false, text: 'Earth is gone. Restart to try again.' };
+        let n = 0, best = 0, here = 0;
+        for (const b of users(b => b.kind !== 'probe' && b.lapRef === e)) { here++; const l = Math.abs(b.lap) / TAU; if (l > best) best = l; if (l >= 3) n++; }
+        return { got: Math.min(3, n), over: n >= 3, text: !here ? 'Start a drag near Earth and let go.' : `${here} in orbit around Earth · ${n} with 3 laps done · best ${Math.min(best, 99).toFixed(1)} laps` };
+      } },
+    flight({ id: 'venus', title: 'Venus flyby', target: 'Venus', dy: 0.95, extent: 1.5, fuel: 2.5, brief: 'Send a probe to the planet next door, closer to the Sun.',
+      hint: 'To fall towards the Sun a probe has to lose speed. Fling it backwards, against the arrow that shows Earth\'s direction of travel, at about 3 km/s. Then adjust until the label shows a close pass.' }),
+    flight({ id: 'mars', title: 'Mars flyby', target: 'Mars', dy: 1.08, extent: 2.1, fuel: 2.3, brief: 'Send a probe outward to Mars.',
+      hint: 'Fling the probe forwards, along the arrow that shows Earth\'s direction of travel, at about 3 km/s. If no aim gets close, let a few weeks pass and try again: the planets have to line up.' }),
+    flight({ id: 'jupiter', title: 'Jupiter direct', target: 'Jupiter', dy: 0.6, extent: 6.2, cruise: 'd30', budget: 7, fuel: 0.3, brief: 'A long climb to the giant planet. It takes nearly all the fuel there is.',
+      hint: 'Forwards along Earth\'s direction of travel at close to 9 km/s. The flight takes about two and a half years, so raise the speed once the probe is on course. It slows down by itself for the flyby.' }),
+    flight({ id: 'saturn', title: 'Slingshot to Saturn', target: 'Saturn', dy: -2.7, extent: 10.5, cruise: 'd100', budget: 7, fuel: 0.1, brief: 'There is not enough fuel to reach Saturn. Steal the speed from Jupiter.',
+      hint: 'Aim at Jupiter first, then shift the aim a little so the path passes just behind it. Jupiter bends the path outward and throws the probe on to Saturn. Pause, and use small burns to tune the pass.' }),
+    { id: 'escape', group: 'Deep space', title: 'Leaving home', target: 'Jupiter', budget: 7, quick: 3, fast: 5, brief: 'Use Jupiter to fling a probe out of the Solar System for good.',
+      goals() { return ['Pass Jupiter and leave faster than the Sun\'s escape speed', `Leave with ${this.quick} km/s to spare`, `Leave with ${this.fast} km/s to spare`]; },
+      hint: 'Pass close behind Jupiter, the way a probe bound for Saturn would. The closer the pass, the harder the kick.',
+      near: g => 100 * g.R, dy: 0.6, cruise: 'd30',
+      setup() { solarSystem(this.dy, true); return { extent: 8, rate: 'd1', tool: 'probe' }; },
+      tick() {
+        const s = hier()[0]; let got = 0, lead = null, far = false, v = 0, ve = 0;
+        for (const p of users(b => b.kind === 'probe')) {
+          const r = Math.hypot(p.x - s.x, p.y - s.y), v2 = (p.vx - s.vx) ** 2 + (p.vy - s.vy) ** 2, e2 = v2 - 2 * G * s.m / r;
+          if (!lead || r > Math.hypot(lead.x - s.x, lead.y - s.y)) { lead = p; v = Math.sqrt(v2) * KMS; ve = Math.sqrt(2 * G * s.m / r) * KMS; }
+          if (r > 5.4 && e2 > 0 && parentOf(p.x, p.y, p) === s) { const vi = Math.sqrt(e2) * KMS, st = vi >= this.fast ? 3 : vi >= this.quick ? 2 : 1; if (st > p.aux) p.aux = st; if (r > 6.5) far = true; }
+          if (p.aux > got) got = p.aux;
+        }
+        return { got, over: got > 0 && (far || got === 3), text: !lead ? 'Drag to aim at Jupiter.' : `Moving at ${prec(v)} km/s · the Sun's escape speed here is ${prec(ve)} km/s` };
+      } },
+    flight({ id: 'halley', title: 'Meet the comet', target: "Halley's Comet", extra: 'halley', dy: -14.5, extent: 1.9, fuel: 1, near: () => 0.02, close: () => 0.004,
+      brief: 'Halley\'s Comet is diving through the inner Solar System, moving backwards. Get a probe in front of it.',
+      hint: 'The comet crosses Earth\'s orbit on the way in and again on the way out. Aim for where it will be, not where it is, and watch the predicted pass shrink.' }),
+    { id: 'ring', group: 'World builder', title: 'Ring maker', brief: 'Break a moon to give Earth a ring.', some: 12, many: 30, lots: 60,
+      goals() { return [`Tear a moon apart and keep ${this.some} pieces in orbit for 2 days`, `Keep ${this.many} pieces in orbit for 2 days`, `Keep ${this.lots} in orbit: that takes more than one moon`]; },
+      hint: 'Earth pulls apart any moon that comes within about 18,000 km of its centre. Launch one on an orbit whose closest point is inside that but above the ground: the label will say "torn apart".',
+      setup() { planet(sun(), SOL[2]); return { extent: 0.0009, rate: 'h', follow: 'Earth', tool: 'launch', mass: 1 }; },
+      tick(dt) {
+        const e = named('Earth'); if (!e) return { got: 0, over: false, text: 'Earth is gone. Restart to try again.' };
+        let n = 0; const h2 = e.hill * e.hill;
+        for (const p of dust) { const dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy; if (d2 < h2) { const vx = p.vx - e.vx, vy = p.vy - e.vy; if (0.5 * (vx * vx + vy * vy) < G * e.m / Math.sqrt(d2)) n++; } }
+        ms.t1 = n >= this.some ? ms.t1 + dt : 0; ms.t2 = n >= this.many ? ms.t2 + dt : 0; ms.t3 = n >= this.lots ? ms.t3 + dt : 0;
+        const need = 2 * DAY, got = ms.t3 >= need ? 3 : ms.t2 >= need ? 2 : ms.t1 >= need ? 1 : 0;
+        return { got, over: got === 3, text: n ? `${n} pieces in orbit · held for ${fmtTime(Math.min(ms.t1, need))} of 2 d` : 'No ring yet. Launch a moon that skims close to Earth.' };
+      } },
+    { id: 'moonmaker', group: 'World builder', title: 'Moon maker', brief: 'Hit the young Earth hard enough, and at the right angle, to make a moon.', small: 0.05, mid: 0.2, big: 0.35,
+      goals() { return [`Cause a collision that leaves a moon in orbit for 20 days`, `Make a moon of at least ${this.mid} Moon masses`, `Make one of at least ${this.big} Moon masses`]; },
+      hint: 'A Mars-sized body arriving at close to escape speed, off-centre, throws the most debris into orbit. A head-on hit just merges. Start the drag a little way from Earth and use a short pull.',
+      setup() { orbit(sun(), { name: 'Early Earth', m: 0.93 * ME, spin: 12, label: true }, 1, 0.0167, 102.94, 0); return { extent: 0.0016, rate: 'h', follow: 'Early Earth', tool: 'launch', mass: 2 }; },
+      tick(dt) {
+        const e = named('Early Earth'); if (!e) return { got: 0, over: false, text: 'The Earth did not survive. Restart to try again.' };
+        let top = 0, n = 0;
+        for (const b of bodies) if (b.frag && Math.hypot(b.x - e.x, b.y - e.y) < e.hill && 0.5 * ((b.vx - e.vx) ** 2 + (b.vy - e.vy) ** 2) < G * e.m / Math.hypot(b.x - e.x, b.y - e.y)) { n++; if (b.m > top) top = b.m; }
+        top /= MM;
+        ms.t1 = top >= this.small ? ms.t1 + dt : 0; ms.t2 = top >= this.mid ? ms.t2 + dt : 0; ms.t3 = top >= this.big ? ms.t3 + dt : 0;
+        const need = 20 * DAY, got = ms.t3 >= need ? 3 : ms.t2 >= need ? 2 : ms.t1 >= need ? 1 : 0;
+        return { got, over: got === 3 || (got > 0 && n === 1 && ms.t1 > 40 * DAY), text: n ? `${n} piece${n > 1 ? 's' : ''} in orbit · largest ${prec(top)} Moon masses · held ${fmtTime(Math.min(ms.t1, need))} of 20 d` : 'Nothing in orbit yet. Launch something big at the Earth.' };
+      } },
+    { id: 'trojans', group: 'World builder', title: 'Trojan camp', lagrange: true, brief: 'Park bodies in the stable spots that travel ahead of and behind Jupiter.',
+      goals: ['Keep a body near Jupiter\'s L4 or L5 point for 50 years', 'Hold one at L4 and one at L5 at the same time', 'Hold five bodies at once, with both points occupied'],
+      hint: 'L4 and L5 sit on Jupiter\'s orbit, 60° ahead of it and 60° behind. Start a drag on one of the marks and pull until the label shows a near-circular orbit of about 11.9 years, going the same way round as Jupiter.',
+      setup() { planet(sun(), SOL[4]); return { extent: 6.6, rate: 'y1', tool: 'launch', mass: 1 }; },
+      keep(b) {
+        const s = hier()[0], j = named('Jupiter'); if (!j) return false;
+        const r = Math.hypot(b.x - s.x, b.y - s.y); let a = Math.atan2(b.y - s.y, b.x - s.x) - Math.atan2(j.y - s.y, j.x - s.x);
+        a = Math.atan2(Math.sin(a), Math.cos(a)) * 180 / Math.PI;
+        const side = r < 4.4 || r > 6.1 ? 0 : a > 12 && a < 172 ? 1 : a < -12 && a > -172 ? -1 : 0, same = side === b.aux;   // sharing Jupiter's orbit, and staying on one side of it
+        b.aux = side; return side !== 0 && same;
+      },
+      tick() {
+        let n4 = 0, n5 = 0, best = 0, here = 0;
+        for (const b of users()) if (b.stay > 0) { here++; if (b.stay > best) best = b.stay; if (b.stay >= 50) { if (b.aux > 0) n4++; else n5++; } }
+        const got = n4 && n5 && n4 + n5 >= 5 ? 3 : n4 && n5 ? 2 : n4 + n5 ? 1 : 0;
+        return { got, over: got === 3, text: !users().length ? 'Start a drag on the L4 or L5 mark.' : `${here} near the points · ${n4} at L4 and ${n5} at L5 for 50 years · longest ${fmtTime(Math.min(best, 50))}` };
+      } },
+    { id: 'crowd', group: 'World builder', title: 'Crowded house', brief: 'How many living worlds can one star hold?',
+      goals: ['Keep 4 rocky planets in the habitable zone for 20 years', 'Keep 7 there at once', 'Keep 10 there at once'],
+      hint: 'Planets tug on each other, and heavy neighbours need more room. Lighter ones can sit closer together, and Mars mass still counts.',
+      setup() { sun(); return { extent: 2.4, rate: 'y1', tool: 'launch', mass: 2 }; },
+      keep: inZone, tick() { return zoneTick(20, [4, 7, 10]); } }
+  ];
+  function mergeProgress(p) {
+    if (!p || typeof p !== 'object') return;
+    if (p.stars && typeof p.stars === 'object') for (const m of MISSIONS) { const n = Math.min(3, +p.stars[m.id] | 0); if (n > (progress.stars[m.id] || 0)) progress.stars[m.id] = n; }
+    if (p.seen) progress.seen = true;
+  }
+  function saveProgress() {
+    try { localStorage.setItem('orbits-progress', JSON.stringify(progress)); } catch (e) {}
+    if (progRef) { const body = { stars: { ...progress.stars }, seen: progress.seen, at: new Date().toISOString() }; progBusy = progBusy.then(() => progRef.set(body)).catch(() => {}); }
+  }
+  function renderMissions() {
+    const list = $('ms-list'); list.textContent = ''; let total = 0, group = '';
+    for (const m of MISSIONS) {
+      const n = progress.stars[m.id] || 0; total += n;
+      if (m.group !== group) { group = m.group; const h = document.createElement('h2'); h.textContent = group; list.appendChild(h); }
+      const b = document.createElement('button'), ti = document.createElement('span'), st = document.createElement('span'), de = document.createElement('span');
+      b.className = 'mrow'; b.dataset.id = m.id; ti.className = 'mt'; ti.textContent = m.title; st.className = 'ms'; st.textContent = starsText(n); de.className = 'md'; de.textContent = m.brief;
+      b.appendChild(ti); b.appendChild(st); b.appendChild(de); list.appendChild(b);
+    }
+    $('ms-total').textContent = `${total} of ${MISSIONS.length * 3} stars`; $('s-stars').textContent = `${total} / ${MISSIONS.length * 3}`;
+  }
+  function openCard(id) { $('missions').hidden = id !== 'missions'; $('result').hidden = id !== 'result'; $('veil').hidden = false; overlay = true; }
+  function closeCards() { $('veil').hidden = true; $('missions').hidden = true; $('result').hidden = true; overlay = false; if (!progress.seen) { progress.seen = true; saveProgress(); } }
+  function setTool(name) { tool = name; for (const x of $('tools').children) x.setAttribute('aria-pressed', x.dataset.tool === name); }
+  function togglePause() { paused = !paused; const b = $('b-pause'); b.setAttribute('aria-pressed', paused); b.textContent = paused ? 'Resume' : 'Pause'; }
+  function updateGoal() {
+    $('goal').hidden = !mission; if (!mission) return;
+    $('g-title').textContent = mission.title + '  ' + starsText(ms.got);
+    goalEls.forEach((li, i) => { li.textContent = (i < ms.got ? STAR : NOSTAR) + ' ' + ms.goals[i]; li.className = i < ms.got ? 'got' : ''; });
+    $('g-status').textContent = ms.text; $('g-finish').hidden = !(ms.got > 0);
+  }
+  function startMission(id) {
+    const m = MISSIONS.find(x => x.id === id); if (!m) return;
+    closeCards(); resetWorld(); mission = m; ms = { got: 0, text: '', shown: false, t1: 0, t2: 0, t3: 0, goals: [] };
+    opt.rel = true; opt.tide = 1; opt.aging = 0; opt.orbits = true; opt.soi = false; opt.lagrange = !!m.lagrange; syncOptions();
+    const v = m.setup(); enter(v);
+    if (v.tool) setTool(v.tool);
+    if (v.mass !== undefined) { massIx = v.mass; $('mass').value = String(massIx); }
+    if (paused) togglePause();
+    ms.goals = typeof m.goals === 'function' ? m.goals() : m.goals;
+    const ul = $('g-goals'); ul.textContent = ''; goalEls = ms.goals.map(() => { const li = document.createElement('li'); ul.appendChild(li); return li; });
+    $('goal').className = 'panel goal' + (W < 520 ? ' min' : '');
+    say(m.brief); updateGoal();
+  }
+  function quitMission() { mission = null; ms = null; updateGoal(); say(HINTS[tool]); }
+  function showResult() {
+    $('r-title').textContent = mission.title + (ms.got === 3 ? ': perfect' : ': complete');
+    $('r-stars').textContent = starsText(ms.got);
+    const ul = $('r-goals'); ul.textContent = '';
+    ms.goals.forEach((g, i) => { const li = document.createElement('li'); li.textContent = (i < ms.got ? STAR : NOSTAR) + ' ' + g; li.className = i < ms.got ? 'got' : ''; ul.appendChild(li); });
+    $('r-stats').textContent = ms.text;
+    $('r-next').hidden = MISSIONS.indexOf(mission) >= MISSIONS.length - 1;
+    $('r-keep').textContent = ms.got < 3 ? 'Keep going for more stars' : 'Keep playing';
+    openCard('result');
+  }
+  function missionTick(dt) {
+    if (!mission) return;
+    for (const b of bodies) if (b.user && b.kind !== 'probe') {      // which body each launched one circles, and for how long it has met the mission's condition
+      const par = parentOf(b.x, b.y, b);
+      if (!par) { b.lapRef = null; continue; }
+      if (b.lapPar !== par.id) { b.lapPar = par.id; b.lap = 0; b.pang = NaN; }
+      b.lapRef = par;
+      if (mission.keep) b.stay = mission.keep(b) ? b.stay + dt : 0;
+    }
+    const r = mission.tick(dt);
+    ms.text = r.text;
+    if (r.got > ms.got) {
+      say('Goal reached: ' + ms.goals[r.got - 1]);
+      ms.got = r.got; ping(880, 0.5, 'sine', 0.12); ping(1320, 0.7, 'sine', 0.08);
+      if (ms.got > (progress.stars[mission.id] || 0)) { progress.stars[mission.id] = ms.got; saveProgress(); renderMissions(); }
+      updateGoal();
+    }
+    if (r.over && !ms.shown && ms.got > 0) { ms.shown = true; showResult(); }
+  }
+  $('b-missions').addEventListener('click', () => { renderMissions(); openCard('missions'); });
+  $('ms-close').addEventListener('click', closeCards);
+  $('veil').addEventListener('click', e => { if (e.target === $('veil')) closeCards(); });
+  $('ms-list').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.id) startMission(b.dataset.id); });
+  $('r-next').addEventListener('click', () => { const m = MISSIONS[MISSIONS.indexOf(mission) + 1]; if (m) startMission(m.id); else closeCards(); });
+  $('r-again').addEventListener('click', () => { if (mission) startMission(mission.id); else closeCards(); });
+  $('r-keep').addEventListener('click', closeCards);
+  $('r-list').addEventListener('click', () => { renderMissions(); openCard('missions'); });
+  $('g-finish').addEventListener('click', () => { if (mission) showResult(); });
+  $('g-hint').addEventListener('click', () => { if (mission) say(mission.hint); });
+  $('g-restart').addEventListener('click', () => { if (mission) startMission(mission.id); });
+  $('g-quit').addEventListener('click', quitMission);
+  $('g-title').addEventListener('click', () => { const g = $('goal'); g.className = g.className.indexOf(' min') < 0 ? 'panel goal min' : 'panel goal'; });
+  window.addEventListener('keydown', e => {
+    const tag = e.target && e.target.tagName, k = e.key;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (k === 'Escape') { if (overlay) closeCards(); else if (!$('options').hidden) $('b-options').click(); return; }
+    if (overlay || (k === ' ' && tag === 'BUTTON')) return;
+    if (k === ' ') { e.preventDefault(); togglePause(); }
+    else if (k === '+' || k === '=') setZoom(S * 1.3);
+    else if (k === '-' || k === '_') setZoom(S / 1.3);
+    else if (k === 'f' || k === 'F') $('b-fit').click();
+    else if (k === 'm' || k === 'M') $('b-missions').click();
+    else if (k.slice(0, 5) === 'Arrow' && probeId) { e.preventDefault(); burn({ ArrowUp: 'pro', ArrowDown: 'retro', ArrowLeft: 'left', ArrowRight: 'right' }[k], e.shiftKey ? 0.05 : 0.01); updateMission(); }
+  });
+
+  window.__sim = { get bodies() { return bodies; }, get dust() { return dust; }, get t() { return t; }, get pred() { return pred; }, get mission() { return mission; }, get ms() { return ms; }, get probeId() { return probeId; },
+    opt, progress, MISSIONS, energy, elements, parentOf, predict, serialize, restore, burn, follow, startMission, departFrom, named, G,
+    scene(dy, extra) { resetWorld(); mission = null; ms = null; solarSystem(dy, true, extra); enter({ extent: 6, rate: 'd10' }); } };
+
+  // keep the running simulation when the page is updated in place
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ code: serialize() }));
+  try { mergeProgress(JSON.parse(localStorage.getItem('orbits-progress') || 'null')); } catch (e) {}
+  renderMissions();
+  const start = d => {
+    const kept = !!(d && d.code && restore(d.code));
+    if (!kept) load('inner');
+    connectSaves();
+    if (!kept && !progress.seen) openCard('missions');                 // a first visit opens on the mission list
+    requestAnimationFrame(frame);
+  };
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
