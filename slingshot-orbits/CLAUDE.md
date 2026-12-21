@@ -6,7 +6,7 @@ stars, rule-based collisions, space probes, and 16 missions with three stars eac
 
 It is published as a claude.ai artifact (private to its owner):
 https://claude.ai/artifact/1sr37BD4HfHyL1Fwo1RZVv (slug `07196880-2110-4a92-b36d-924f93c6b40d`).
-This improved version is published separately, also private, at https://claude.ai/artifact/8frEtowJVqYY3HgBdkGPLs
+A second private copy of the same version is at https://claude.ai/artifact/8frEtowJVqYY3HgBdkGPLs
 (slug `3e1c942d-cf76-4dc9-ba84-31a2f12d5a20`, runtime contract 0.2.109, published from `dist/index.html`).
 
 ## Commands
@@ -151,6 +151,12 @@ To republish from a session that has the claude.ai artifact tools: publish `src/
 above, keeping the `db` and `user` capabilities. Tools that need a complete document take `dist/index.html` instead
 (the build moves the `<title>`, `claude:search` meta and font link into `<head>`). Keep the `claude:search` meta true
 to the page when missions or features change.
+
+The original slug stores the host's own one-line wrapper (`<!doctype html>…<body>`) followed by the source file, then
+`</body></html>`. Publishing `dist/index.html` there nests a second document inside that wrapper. In December 2026 that
+was fixed afterwards with `edit_version`: delete the inner `<!doctype html><html><head><meta charset=utf8><meta
+name=viewport …>`, the preview's reset `<style>…</style></head><body>`, and the second `</body></html>`. Check the
+line count afterwards: it should be the source's line count plus 3.
 
 ## Known limits
 
