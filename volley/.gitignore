@@ -1,0 +1,6 @@
+work/
+out/
+__pycache__/
+# this repository is public: the clip and app captures stay local
+assets/volley_source.mp4
+assets/app/
