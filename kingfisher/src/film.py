@@ -166,10 +166,10 @@ def text_env(o, a, b, up=14, dn=8):
     return io_cubic((o - a) / up) * (1 - io_cubic((o - b) / dn))
 
 def contour_path(m):
-    cs, _ = cv2.findContours((cv2.GaussianBlur(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 27))), (0, 0), 5) > .5).astype(np.uint8),
+    cs, _ = cv2.findContours((cv2.GaussianBlur(cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (43, 43))), (0, 0), 5) > .5).astype(np.uint8),
                              cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     c = max(cs, key=cv2.contourArea)[:, 0, :].astype(np.float32)
-    k = 15; pad = np.vstack([c[-k:], c, c[:k]])
+    k = 9; pad = np.vstack([c[-k:], c, c[:k]])
     c = np.stack([np.convolve(pad[:, j], np.ones(2 * k + 1) / (2 * k + 1), "valid") for j in (0, 1)], 1)
     return c
 
@@ -315,7 +315,7 @@ def comp(o):
         st = int(np.argmax(c[:, 1])); c = np.roll(c, -st, 0); q = max(2, int(n * e))
         c = c[:q]; path = skia.Path(); pen = False                      # open at the feet, where bird meets branch
         for x, y in c[::3]:
-            if y > 1165 or x > W - 4: pen = False; continue
+            if (y > 1125 and x > 330) or x > W - 4: pen = False; continue
             (path.lineTo if pen else path.moveTo)(float(x), float(y)); pen = True
         L.c.drawPath(path, paint(ORANGE, .55 * al, 12, 8)); L.c.drawPath(path, paint(CREAM, al, 4))
         stat(L, o, F0 + 9, F1 - 8, 838, 505, 25, "CM", "wingspan", ((800, 300), (850, 366)))

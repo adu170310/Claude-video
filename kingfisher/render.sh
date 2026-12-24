@@ -18,10 +18,10 @@ python3 src/score.py $W $FOOT
 ls $W/seg_*.mkv | sed "s|.*/|file '|;s|$|'|" > $W/list.txt
 # two-stage loudness: measure, then gain + true-peak limiter to -14 LUFS / -1 dBTP
 I=$(ffmpeg -hide_banner -nostats -i $W/mix.wav -af ebur128 -f null - 2>&1 | awk '/I:/{v=$2} END{print v}')
-G=$(python3 -c "print(round(-14-($I)+${TRIM:-0},2))")
+G=$(python3 -c "print(round(-14-($I)+${TRIM:-0.3},2))")
 ffmpeg -v error -y -f concat -safe 0 -i $W/list.txt -i $W/mix.wav -map 0:v -map 1:a \
-  -vf "scale=in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -preset slow -crf 16 -maxrate 20M -bufsize 30M -profile:v high -bf 2 -g 12 \
+  -vf "scale=in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -preset slow -crf 17 -maxrate 14M -bufsize 24M -profile:v high -bf 2 -g 12 \
   -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
-  -af "volume=${G}dB,aresample=192000,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000" -c:a aac -b:a 320k -movflags +faststart -shortest \
+  -af "volume=${G}dB,aresample=192000,alimiter=limit=0.70:attack=5:release=80:level=false,aresample=48000" -c:a aac -b:a 320k -movflags +faststart -shortest \
   out/kingfisher_1080x1920.mp4
 echo "out/kingfisher_1080x1920.mp4"
